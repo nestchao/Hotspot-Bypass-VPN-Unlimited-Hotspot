@@ -10,7 +10,7 @@ import time
 import urllib.request
 import zipfile
 
-from http_bridge import HttpSocksBridge
+from http_bridge import HttpSocksBridge, SocksError, probe_phone
 
 IS_WINDOWS = sys.platform == "win32"
 
@@ -38,6 +38,14 @@ class TunManager:
     def _clean_routes(self):
         subprocess.run(["route", "delete", "0.0.0.0", "mask", "128.0.0.0"], capture_output=True)
         subprocess.run(["route", "delete", "128.0.0.0", "mask", "128.0.0.0"], capture_output=True)
+
+    def _probe_phone(self):
+        """Fail early, with a clear reason, when the phone's proxy cannot be reached."""
+        self.log(f"Checking the phone at {self.phone_ip}:{self.phone_port}...")
+        try:
+            probe_phone(self.phone_ip, self.phone_port)
+        except SocksError as error:
+            raise RuntimeError(str(error)) from None
 
     def _check_dependencies(self):
         os.makedirs(BIN_DIR, exist_ok=True)
@@ -99,6 +107,7 @@ class TunManager:
         return t2s_path
 
     def start(self):
+        self._probe_phone()
         t2s_exe = self._check_dependencies()
         
         self.log("Cleaning up old routes...")
