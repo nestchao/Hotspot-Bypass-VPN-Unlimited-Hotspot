@@ -1,0 +1,143 @@
+name: Desktop release
+
+# Builds the Windows client (installer + portable zip) and runs its tests.
+#   - push to this branch: build and test only (nothing is published)
+#   - push of a tag like v6.0.1: also publish a GitHub release
+#
+# The Android app is not rebuilt. The release re-attaches the APK from the
+# previous release unchanged (checksum-verified) so the README's
+# releases/latest/download/Hotspot-Bypass-VPN.apk link keeps working.
+
+on:
+  push:
+    branches: ['claude/fix-issue-21-bridge-timeout']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The Android APK carried over from the previous release, and its SHA-256.
+  APK_FROM_TAG: v6.0.0
+  APK_SHA256: 8e9c1c9123e7f35cfe85c4cf4c2283c56a75c19f9fd89fd0c01f111569b63571
+
+jobs:
+  build-windows:
+    name: Build Windows client
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: laptop_proxy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Remove stale generated files that older commits left in the repo
+        shell: pwsh
+        run: Remove-Item -Recurse -Force venv, build, ../windows_app/build -ErrorAction SilentlyContinue
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run tests
+        run: python -m pytest -v
+      - name: Build portable package
+        shell: cmd
+        run: build_exe.bat
+      - name: Build installer
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            choco install innosetup -y --no-progress
+            $env:PATH += ";${env:ProgramFiles(x86)}\Inno Setup 6"
+          }
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '0.0.0-ci' }
+          iscc "/DMyAppVersion=$version" laptop_proxy.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Check the packages
+        shell: pwsh
+        run: |
+          foreach ($f in 'dist/Hotspot_Bypass_VPN_Windows_Portable.zip', 'Output/HotspotBypassVPNSetup.exe') {
+            $item = Get-Item $f
+            "{0}  {1:N1} MB" -f $f, ($item.Length / 1MB)
+            if ($item.Length -lt 5MB) { throw "$f is unexpectedly small" }
+          }
+          Expand-Archive dist/Hotspot_Bypass_VPN_Windows_Portable.zip -DestinationPath "$env:RUNNER_TEMP/portable-check"
+          if (-not (Test-Path "$env:RUNNER_TEMP/portable-check/Hotspot_Bypass_VPN_Windows/Hotspot_Bypass_VPN_Windows.exe")) { throw "portable zip has no client exe" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-packages
+          path: |
+            laptop_proxy/dist/Hotspot_Bypass_VPN_Windows_Portable.zip
+            laptop_proxy/Output/HotspotBypassVPNSetup.exe
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build-windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Collect release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          find artifacts -type f
+          cp "$(find artifacts -name HotspotBypassVPNSetup.exe | head -n1)" release/HotspotBypassVPNSetup.exe
+          cp "$(find artifacts -name Hotspot_Bypass_VPN_Windows_Portable.zip | head -n1)" release/Hotspot_Bypass_VPN_Windows.zip
+          gh release download "$APK_FROM_TAG" --repo "$GITHUB_REPOSITORY" --pattern Hotspot-Bypass-VPN.apk --dir release
+          echo "$APK_SHA256  release/Hotspot-Bypass-VPN.apk" | sha256sum --check
+          (cd release && sha256sum Hotspot-Bypass-VPN.apk HotspotBypassVPNSetup.exe Hotspot_Bypass_VPN_Windows.zip > SHA256SUMS.txt)
+          cat release/SHA256SUMS.txt
+      - name: Write release notes
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          sha_of() { grep " $1\$" release/SHA256SUMS.txt | cut -d' ' -f1; }
+          cat > notes.md <<NOTES
+          # Hotspot Bypass VPN ${tag}
+
+          Hotfix for the **Windows client**. Nothing else changed since ${APK_FROM_TAG}.
+
+          ## Fixed: "Download failed: Tunnel connection failed: 502 Bad Gateway" (#21)
+
+          On the first connect, the Windows client downloads \`tun2socks.exe\` and \`wintun.dll\` through the phone. It waited only 5 seconds for the phone to reach GitHub over mobile data, although the phone itself allows 15 seconds. On a slow connection the client gave up first, and every cause of failure showed the same vague 502 error.
+
+          - The client now waits up to 20 seconds for the phone.
+          - Errors now say what is wrong, for example *the phone could not connect to the host (does it have mobile data?)* or *Cannot reach the phone at 192.168.49.1:8080*.
+          - Connecting first checks that the phone is reachable, and tells you to join the phone's Wi-Fi Direct network and start Share if it is not, instead of changing routes and downloading first.
+
+          ## Android app
+
+          The Android app is unchanged. \`Hotspot-Bypass-VPN.apk\` is the same file as in ${APK_FROM_TAG} (identical SHA-256), attached so the download links keep working.
+
+          ## Downloads
+
+          | File | Platform | SHA256 |
+          | :--- | :--- | :--- |
+          | \`Hotspot-Bypass-VPN.apk\` | Android 7.0+ (host) | \`$(sha_of Hotspot-Bypass-VPN.apk)\` |
+          | \`HotspotBypassVPNSetup.exe\` | Windows 10/11 (installer) | \`$(sha_of HotspotBypassVPNSetup.exe)\` |
+          | \`Hotspot_Bypass_VPN_Windows.zip\` | Windows 10/11 (portable) | \`$(sha_of Hotspot_Bypass_VPN_Windows.zip)\` |
+
+          The portable ZIP must be **fully extracted** before running. The Windows files are unsigned, so SmartScreen or Windows Defender may warn on first run; see the antivirus note in the ${APK_FROM_TAG} release notes (#11).
+
+          **License:** MIT
+          NOTES
+          cat notes.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          draft: false
+          prerelease: false
+          make_latest: true
+          name: ${{ github.ref_name }}
+          body_path: notes.md
+          files: release/*

@@ -2,7 +2,10 @@
 ; SEE THE DOCUMENTATION FOR DETAILS ON CREATING INNO SETUP SCRIPT FILES!
 
 #define MyAppName "Laptop Proxy"
-#define MyAppVersion "1.0.0-beta.2"
+; The release workflow passes the version with /DMyAppVersion=x.y.z
+#ifndef MyAppVersion
+  #define MyAppVersion "6.0.1"
+#endif
 #define MyAppPublisher "HotspotBypassVPN"
 #define MyAppExeName "Hotspot_Bypass_VPN_Windows.exe"
 
