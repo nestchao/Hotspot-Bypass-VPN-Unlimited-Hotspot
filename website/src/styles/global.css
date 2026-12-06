@@ -308,8 +308,10 @@ section { padding-block: clamp(64px, 10vw, 120px); }
 .dl-card ul li::before { content: "✓"; color: var(--signal); font-weight: 700; }
 .dl-card .btn { justify-content: center; width: 100%; }
 .dl-card .file { font: 400 .76rem/1.3 var(--font-mono); color: var(--dim); text-align: center; overflow-wrap: anywhere; }
+.dl-card .file.alt { text-decoration: underline; text-underline-offset: 2px; }
+.dl-card .file.alt:hover { color: var(--signal); }
 @media (max-width: 900px) { .dl-grid { grid-template-columns: minmax(0, 1fr); } }
-.dl-more { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 16px; margin-top: 16px; }
+.dl-more { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); align-items: start; gap: 16px; margin-top: 16px; }
 @media (max-width: 900px) { .dl-more { grid-template-columns: minmax(0, 1fr); } }
 .hashes { padding: 20px 24px; border-radius: 20px; border: 1px solid var(--line); min-width: 0; }
 .hashes h3, .defender h3 { font: 700 1rem/1.3 var(--font-display); margin-bottom: 10px; }

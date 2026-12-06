@@ -22,9 +22,9 @@ const current = (path: string) => (path === page ? 'page' : undefined);
 <html lang={lang === 'zh' ? 'zh-CN' : 'en'}
   data-copy={d.common.copy} data-copied={d.common.copied} data-copied-val={d.common.copiedVal}
   data-to-light={d.nav.toLight} data-to-dark={d.nav.toDark}
-  data-dl-android={d.common.dlAndroid} data-dl-windows={d.common.dlWindows} data-dl-generic={d.common.dlGeneric}
+  data-dl-android={d.common.dlAndroid} data-dl-windows={d.common.dlWindows} data-dl-linux={d.common.dlLinux} data-dl-generic={d.common.dlGeneric}
   data-other={d.common.other} data-note-other={d.common.noteOther}
-  data-apk={release.files.apk.url} data-installer={release.files.installer.url} data-download-page={href(lang, '/download/')}>
+  data-apk={release.files.apk.url} data-installer={release.files.installer.url} data-appimage={release.files.appimage.url} data-download-page={href(lang, '/download/')}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

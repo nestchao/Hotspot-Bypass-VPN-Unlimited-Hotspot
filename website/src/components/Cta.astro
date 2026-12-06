@@ -18,6 +18,7 @@ const qr = await QRCode.toString(release.files.apk.url, { type: 'svg', margin: 0
       <div class="cta-row">
         <a class="btn btn-primary" href={release.files.apk.url}><svg><use href="#i-android"/></svg><span><small>{c.dlFor}</small>Android</span></a>
         <a class="btn btn-ghost" href={release.files.installer.url}><svg><use href="#i-windows"/></svg><span><small>{c.dlFor}</small>Windows</span></a>
+        <a class="btn btn-ghost" href={release.files.appimage.url}><svg><use href="#i-linux"/></svg><span><small>{c.dlFor}</small>Linux</span></a>
       </div>
     </div>
     <div class="qr">

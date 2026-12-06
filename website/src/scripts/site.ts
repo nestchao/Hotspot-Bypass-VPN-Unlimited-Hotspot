@@ -46,6 +46,7 @@ if (heroBtn) {
   const otherLink = `<a href="${ds.downloadPage}">${ds.other}</a>`;
   if (/Android/i.test(ua)) { heroBtn.href = ds.apk!; txt.textContent = ds.dlAndroid!; note.innerHTML = otherLink; }
   else if (/Windows/i.test(ua)) { heroBtn.href = ds.installer!; txt.textContent = ds.dlWindows!; note.innerHTML = otherLink; }
+  else if (/Linux/i.test(ua)) { heroBtn.href = ds.appimage!; txt.textContent = ds.dlLinux!; note.innerHTML = otherLink; }
   else { heroBtn.href = ds.downloadPage!; txt.textContent = ds.dlGeneric!; note.textContent = ds.noteOther!; }
 }
 
@@ -62,7 +63,8 @@ function selectText(el: Element) {
   const s = getSelection(); s?.removeAllRanges(); s?.addRange(r);
 }
 document.addEventListener('click', (e) => {
-  const b = (e.target as Element).closest<HTMLElement>('[data-copy]');
+  // Only real copy buttons: <html> also carries a data-copy label for the UI.
+  const b = (e.target as Element).closest<HTMLElement>('button[data-copy]');
   if (!b) return;
   const v = b.dataset.copy!, holder = b.closest('.hash-row') || b;
   const done = () => {

@@ -3,17 +3,17 @@ import type { Dict } from './en';
 const zh: Dict = {
   langName: '中文',
   meta: {
-    home: { title: 'Hotspot Bypass VPN：分享手机流量，不受热点限制', desc: '免费开源的 Android 和 Windows 应用，通过 Wi-Fi Direct 把手机流量分享给手机、电脑、游戏主机和电视。无需 Root。' },
-    guide: { title: '使用指南 · Hotspot Bypass VPN', desc: '主机手机、Android 手机、Windows 电脑，以及 PS5、Xbox、Switch 和电视的分步设置。' },
-    download: { title: '下载 · Hotspot Bypass VPN', desc: '下载 Android APK、Windows 安装包或便携版 ZIP，附 SHA-256 校验值和更新日志。' },
-    faq: { title: '常见问题 · Hotspot Bypass VPN', desc: '关于 Root、运营商、速度、游戏、Windows 和游戏主机的常见问题。' },
+    home: { title: 'Hotspot Bypass VPN：分享手机流量，不受热点限制', desc: '免费开源的 Android、Windows 和 Linux 应用，通过 Wi-Fi Direct 把手机流量分享给手机、电脑、游戏主机和电视。无需 Root。' },
+    guide: { title: '使用指南 · Hotspot Bypass VPN', desc: '主机手机、Android 手机、Windows 和 Linux 电脑，以及 PS5、Xbox、Switch 和电视的分步设置。' },
+    download: { title: '下载 · Hotspot Bypass VPN', desc: '下载 Android APK、Windows 安装包或便携版 ZIP，以及 Linux AppImage 或 .deb，附 SHA-256 校验值和更新日志。' },
+    faq: { title: '常见问题 · Hotspot Bypass VPN', desc: '关于 Root、运营商、速度、游戏、Windows、Linux 和游戏主机的常见问题。' },
     notFound: { title: '页面不存在 · Hotspot Bypass VPN', desc: '这个页面不存在。' },
   },
   nav: { features: '功能', how: '工作原理', guide: '使用指南', download: '下载', faq: '常见问题', menu: '菜单', toLight: '切换到浅色模式', toDark: '切换到深色模式', otherLang: 'EN', otherLangLabel: 'Switch to English' },
   common: {
     copy: '复制', copied: '已复制', copiedVal: '已复制 {v}',
-    dlAndroid: '下载 Android 版', dlWindows: '下载 Windows 版', dlGeneric: '免费下载',
-    other: '需要其他版本？', noteOther: '提供 Android 和 Windows 版本。',
+    dlAndroid: '下载 Android 版', dlWindows: '下载 Windows 版', dlLinux: '下载 Linux 版', dlGeneric: '免费下载',
+    other: '需要其他版本？', noteOther: '提供 Android、Windows 和 Linux 版本。',
   },
   hero: {
     pill: '多设备共享已修复 · 新增游戏主机共享 →',
@@ -33,11 +33,11 @@ const zh: Dict = {
   showcase: {
     eyebrow: '一个 App，所有设备',
     title: '一部手机，让所有设备上网。',
-    lede: '同一个 App 既能分享也能连接。Windows 客户端负责电脑和游戏主机。',
+    lede: '同一个 App 既能分享也能连接。桌面客户端负责电脑和游戏主机。',
     items: {
       host: { title: '开启分享', body: '在有流量的手机上点 START SERVICE，它会建立 Wi-Fi Direct 网络和 SOCKS5 代理。', alt: '分享（主机）界面及连接信息' },
       client: { title: '连接另一部手机', body: '连上 Wi-Fi，填写 192.168.49.1:8080，点 START VPN。这部手机上的所有 App 都能上网。', alt: '连接（客户端）界面，VPN 隧道已开启' },
-      windows: { title: '连接 Windows 电脑', body: 'Windows 客户端会创建虚拟网卡，电脑上的游戏和应用都会走手机的网络。' },
+      windows: { title: '连接电脑', body: 'Windows 和 Linux 客户端会创建虚拟网卡，电脑上的游戏和应用都会走手机的网络。' },
       console: { title: '分享给游戏主机和电视', body: '电脑再通过 Wi-Fi 热点或网线，把网络分享给 PS5、Xbox、Switch 和电视。' },
     },
   },
@@ -52,19 +52,19 @@ const zh: Dict = {
     items: [
       { icon: 'share', title: 'Wi-Fi Direct 共享', body: '手机之间点对点直连，不使用系统热点功能。' },
       { icon: 'pad', title: '支持 UDP 游戏', body: 'Roblox、Discord 语音等实时流量都能正常工作，MTU 针对游戏优化。' },
-      { icon: 'users', title: '多设备同时连接', body: 'Android 和 Windows 设备可同时连接，一台设备不会占满所有连接。' },
+      { icon: 'users', title: '多设备同时连接', body: 'Android、Windows 和 Linux 设备可同时连接，一台设备不会占满所有连接。' },
       { icon: 'moon', title: '锁屏也不掉线', body: '前台服务和 WakeLock 让主机在锁屏或划掉 App 后继续运行。' },
-      { icon: 'laptop', title: '电脑全局 VPN', body: 'TUN 虚拟网卡接管所有流量，游戏和应用无需单独设置代理。' },
+      { icon: 'laptop', title: 'Windows 和 Linux 全局 VPN', body: 'TUN 虚拟网卡接管所有流量，游戏和应用无需单独设置代理。' },
       { icon: 'lock', title: '无需 Root', body: '只使用 Android 标准 VpnService 和 Wi-Fi Direct 接口。' },
     ],
   },
   how: {
     eyebrow: '工作原理', title: '一部手机有流量，所有设备都能上网。',
     lede: '主机手机开启 Wi-Fi Direct 网络和本地代理。其他设备连上后，所有流量都经由这部手机发出。',
-    d: { aria: '示意图：手机流量到达主机手机，主机通过 Wi-Fi Direct 分享给 Android 手机和 Windows 电脑，电脑再分享给游戏主机。', mobile: '手机流量', host: '主机手机', shareMode: '分享模式', android: 'Android 手机', connectMode: '连接模式 · VPN', laptop: 'Windows 电脑', console: '游戏主机 / 电视', share: '共享' },
+    d: { aria: '示意图：手机流量到达主机手机，主机通过 Wi-Fi Direct 分享给 Android 手机和电脑，电脑再分享给游戏主机。', mobile: '手机流量', host: '主机手机', shareMode: '分享模式', android: 'Android 手机', connectMode: '连接模式 · VPN', laptop: '电脑', console: '游戏主机 / 电视', share: '共享' },
     steps: [
       { title: '主机手机开始分享', body: '在有流量的手机上点 <b>START SERVICE</b>，它会建立名为 <code>DIRECT-HotspotBypass</code> 的 Wi-Fi Direct 网络。' },
-      { title: '其他设备加入', body: 'Android 手机和 Windows 电脑连上这个 Wi-Fi，再开启 App 里的 VPN，所有流量都会经过主机。' },
+      { title: '其他设备加入', body: 'Android 手机、Windows 电脑和 Linux 电脑连上这个 Wi-Fi，再开启 App 里的 VPN，所有流量都会经过主机。' },
       { title: '电脑再分享出去', body: 'PS5、Xbox、Switch 和电视装不了 App，可以通过 Windows 电脑的热点或网线上网。' },
     ],
   },
@@ -76,7 +76,7 @@ const zh: Dict = {
   },
   guide: {
     eyebrow: '使用指南', title: '你要连接什么设备？', lede: '先设置主机手机，然后选择要连接的设备。',
-    tabs: { host: '1. 主机手机', android: 'Android 手机', windows: 'Windows 电脑', console: '游戏主机 / 电视' },
+    tabs: { host: '1. 主机手机', android: 'Android 手机', windows: 'Windows 电脑', linux: 'Linux 电脑', console: '游戏主机 / 电视' },
     copyLabels: { ssid: 'SSID', password: '密码', ip: '代理 IP', port: '端口' },
     troubleTitle: '遇到问题时',
     issue: '问题', fix: '解决方法',
@@ -124,6 +124,21 @@ const zh: Dict = {
           ['虚拟网卡没有创建', '以管理员身份运行，并关闭其他 VPN 软件。'],
         ],
       },
+      linux: {
+        who: '适用于带 Wi-Fi 的 <b>Linux</b> 电脑（Ubuntu 22.04+ / Debian 12+），需要 Python 3 和 pkexec。',
+        steps: [
+          { title: '安装 Linux 客户端', body: '下载 AppImage 并赋予执行权限（<code>chmod +x</code>），或安装 .deb。Ubuntu 24.04 及以上如果没有 libfuse2，可用 <code>--appimage-extract-and-run</code> 运行 AppImage。' },
+          { title: '连接主机的 Wi-Fi', body: '在网络设置里连接 <code>DIRECT-HotspotBypass</code>，密码 <code>87654321</code>。' },
+          { title: '连接 VPN', body: '在 <span class="ui">Phone IP Address</span> 填 <code>192.168.49.1</code>，<span class="ui">SOCKS5 Port</span> 填 <code>8080</code>，然后点 <span class="ui">Connect VPN</span>。首次运行会自动下载 tun2socks；在 polkit 窗口输入管理员密码，等待显示 <b>Connected</b>。' },
+        ],
+        tip: '网络配置由一个小型 root 助手完成，主程序不会以 root 运行。.deb 会记住授权几分钟，AppImage 可能每次都会询问。',
+        trouble: [
+          ['AppImage 无法启动', 'Ubuntu 24.04 及以上请安装 <code>libfuse2</code>，或用 <code>--appimage-extract-and-run</code> 运行。'],
+          ['连接后没有网络', '点 Disconnect 再连接。确认手机仍在分享；如果 DNS 失败，确认 systemd-resolved 正在运行。'],
+          ['没有弹出授权窗口', '安装 <code>pkexec</code>（policykit-1），或在精简桌面上启动 polkit 认证代理。'],
+          ['连不上手机的 Wi-Fi', '部分无线网卡和驱动无法加入 Wi-Fi Direct 网络。可以换一个网卡，或在该设备上改用 Android App。'],
+        ],
+      },
       console: {
         who: '游戏主机和电视需要通过<b>已连接的 Windows 电脑</b>上网。请先完成 Windows 的设置。',
         steps: [
@@ -144,10 +159,14 @@ const zh: Dict = {
   download: {
     eyebrow: '下载', title: '选择你的设备', lede: '主机手机和 Android 客户端用同一个 APK。',
     start: '从这里开始',
+    arm64: 'ARM64 版本',
     cards: {
       apk: { kind: 'Android', title: 'Android App', reqs: ['Android 7.0 及以上', '支持 Wi-Fi Direct', '无需 Root'], btn: '下载 APK' },
       installer: { kind: 'Windows', title: 'Windows 安装包', reqs: ['Windows 10 / 11（64 位）', '需要管理员权限', '含开始菜单快捷方式'], btn: '下载安装包' },
       zip: { kind: 'Windows 便携版', title: '便携版 ZIP', reqs: ['无需安装', '先完整解压再运行', '可放在 U 盘里使用'], btn: '下载 ZIP' },
+      zipArm64: { kind: 'Windows ARM64', title: 'ARM64 便携版', reqs: ['Windows 11 ARM64', '骁龙 X 等设备', '先完整解压再运行'], btn: '下载 ARM64 ZIP' },
+      appimage: { kind: 'Linux', title: 'AppImage', reqs: ['x86_64 或 ARM64', '无需安装，chmod +x 即可运行', '需要 Python 3 和 pkexec'], btn: '下载 AppImage' },
+      deb: { kind: 'Linux · Debian/Ubuntu', title: '.deb 安装包', reqs: ['amd64 或 arm64', 'Ubuntu 22.04+ / Debian 12+', '含菜单项和 polkit 策略'], btn: '下载 .deb' },
     },
     hashTitle: '校验文件（SHA-256）',
     hashHow: 'Windows 上运行 <code>certutil -hashfile &lt;文件&gt; SHA256</code>，macOS 或 Linux 上运行 <code>sha256sum &lt;文件&gt;</code>。',
@@ -161,8 +180,11 @@ const zh: Dict = {
       'APK 文件名从 <code>Hotspot_Bypass_VPN.apk</code> 改为 <code>Hotspot-Bypass-VPN.apk</code>。',
       'Windows 客户端现在提供安装包和便携版 ZIP，不再是单个 .exe 文件。',
     ] },
-    build: { title: '从源码构建', android: 'Android App', windows: 'Windows 客户端', exe: '用 <code>build_exe.bat</code> 打包独立程序。' },
+    build: { title: '从源码构建', android: 'Android App', windows: 'Windows 客户端', linux: 'Linux 客户端', exe: '用 <code>build_exe.bat</code> 打包独立程序。', linuxNote: '用 <code>packaging/linux/build_linux.sh</code> 构建 AppImage 和 .deb。' },
     changelog: { title: '更新日志', entries: [
+      { v: '6.1.0', date: '2026 年 12 月', items: ['新增：Linux 客户端 — 提供 x86_64 和 ARM64 的 AppImage 与 .deb', 'Linux：通过 tun2socks 让所有流量和 DNS 走手机', 'Linux：网络配置使用 polkit 授权的小型助手，主程序不以 root 运行', 'Windows 和 Android 版本未改动'] },
+      { v: '6.0.2', date: '2026 年 12 月', items: ['新增：适用于骁龙 X 等设备的 Windows ARM64 便携版', '修复：x64 版本在模拟环境下运行时也会下载 ARM64 的 tun2socks 和 wintun', '调整：Windows 客户端的游戏主机共享卡片暂时停用'] },
+      { v: '6.0.1', date: '2026 年 11 月', items: ['修复：移动网络较慢时首次连接出现 502 错误', '改进：更清晰的连接错误提示，并在修改路由前检查手机是否可达'] },
       { v: '6.0.0', date: '2026 年 10 月', items: ['修复：多台设备连接时第二台设备无法上网（#13）', '修复：不同客户端之间 UDP 流量混用', '修复：客户端断开后连接计数泄漏', '新增：通过 Windows 移动热点或网线分享给游戏主机', '新增：每台设备的连接数上限', '改进：Windows 客户端采用紧凑的 Connect & Share 界面，支持浅色和深色主题'] },
       { v: '5.0.0', date: '2026 年 6 月', items: ['Windows 客户端使用 TUN 网卡接管全部流量', '自动崩溃恢复，每 15 秒健康检查', '提供安装包和便携版 ZIP'] },
       { v: '4.0.0', date: '2026 年 6 月', items: ['Windows 客户端改用 CustomTkinter', '更新 Windows 构建配置'] },
@@ -189,7 +211,8 @@ const zh: Dict = {
       { q: '能看视频吗？', a: '可以。Netflix、YouTube 等视频服务都能正常使用。' },
       { q: '为什么 Windows 需要管理员权限？', a: '客户端要创建虚拟网卡并修改路由表，Windows 上所有 VPN 软件都需要这样做。' },
       { q: '台式电脑能用吗？', a: '可以，只要有 Wi-Fi。没有 Wi-Fi 的台式机可以用 USB 无线网卡。' },
-      { q: '支持 Mac 吗？', a: '桌面客户端只支持 Windows。Mac 可以连接 Windows 电脑共享出来的网络，或者手动设置 SOCKS5 代理 <code>192.168.49.1:8080</code> 用于浏览网页。' },
+      { q: '支持 Mac 吗？', a: '桌面客户端支持 Windows 和 Linux。Mac 可以连接 Windows 电脑共享出来的网络，或者手动设置 SOCKS5 代理 <code>192.168.49.1:8080</code> 用于浏览网页。' },
+      { q: '支持 Linux 吗？', a: '支持。可下载 x86_64 或 ARM64 的 AppImage 或 .deb。客户端需要 <b>Python 3</b>、<b>pkexec</b> 和 <code>iproute2</code>。主程序不以 root 运行，网络配置通过 polkit 授权的小型助手完成。' },
       { q: 'PS5 能直接连手机吗？', a: '不能。PS5 无法运行 App，也不支持 SOCKS5 代理，需要通过 Windows 电脑中转，延迟大约增加 5–15 ms。' },
       { q: '电脑需要额外的无线网卡吗？', a: '很多电脑可以用同一张网卡同时连 VPN 和开热点。如果不行，买一个便宜的 USB 无线网卡专门开热点，或者直接用网线。' },
       { q: '为什么主机的 NAT 类型是严格？', a: '运营商通常会拦截入站连接。下载和大多数游戏可以正常使用，但部分点对点联机游戏可能受影响。' },

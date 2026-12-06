@@ -1,17 +1,17 @@
 const en = {
   langName: 'English',
   meta: {
-    home: { title: 'Hotspot Bypass VPN: share your phone\'s data without the hotspot cap', desc: 'Free, open-source Android and Windows app that shares your phone\'s mobile data with phones, laptops, consoles and TVs over Wi-Fi Direct. No root.' },
-    guide: { title: 'Setup guide · Hotspot Bypass VPN', desc: 'Step-by-step setup for the host phone, Android phones, Windows laptops, and PS5, Xbox, Switch or TV.' },
-    download: { title: 'Download · Hotspot Bypass VPN', desc: 'Download the Android APK and the Windows installer or portable ZIP. SHA-256 hashes and changelog included.' },
-    faq: { title: 'FAQ · Hotspot Bypass VPN', desc: 'Answers about root, carriers, speed, gaming, Windows and consoles.' },
+    home: { title: 'Hotspot Bypass VPN: share your phone\'s data without the hotspot cap', desc: 'Free, open-source Android, Windows and Linux app that shares your phone\'s mobile data with phones, laptops, consoles and TVs over Wi-Fi Direct. No root.' },
+    guide: { title: 'Setup guide · Hotspot Bypass VPN', desc: 'Step-by-step setup for the host phone, Android phones, Windows and Linux laptops, and PS5, Xbox, Switch or TV.' },
+    download: { title: 'Download · Hotspot Bypass VPN', desc: 'Download the Android APK, the Windows installer or portable ZIP, and the Linux AppImage or .deb. SHA-256 hashes and changelog included.' },
+    faq: { title: 'FAQ · Hotspot Bypass VPN', desc: 'Answers about root, carriers, speed, gaming, Windows, Linux and consoles.' },
     notFound: { title: 'Page not found · Hotspot Bypass VPN', desc: 'This page does not exist.' },
   },
   nav: { features: 'Features', how: 'How it works', guide: 'Guide', download: 'Download', faq: 'FAQ', menu: 'Menu', toLight: 'Switch to light mode', toDark: 'Switch to dark mode', otherLang: '中文', otherLangLabel: '切换到中文' },
   common: {
     copy: 'Copy', copied: 'Copied', copiedVal: 'Copied {v}',
-    dlAndroid: 'Download for Android', dlWindows: 'Download for Windows', dlGeneric: 'Download free',
-    other: 'Need the other version?', noteOther: 'Available for Android and Windows.',
+    dlAndroid: 'Download for Android', dlWindows: 'Download for Windows', dlLinux: 'Download for Linux', dlGeneric: 'Download free',
+    other: 'Need the other version?', noteOther: 'Available for Android, Windows and Linux.',
   },
   hero: {
     pill: 'Multi-device fix + console sharing →',
@@ -31,11 +31,11 @@ const en = {
   showcase: {
     eyebrow: 'One app, every device',
     title: 'Get every device online from one phone.',
-    lede: 'The same app shares and connects. The Windows client takes care of laptops and consoles.',
+    lede: 'The same app shares and connects. The desktop client takes care of laptops and consoles.',
     items: {
       host: { title: 'Turn on sharing', body: 'Tap START SERVICE on the phone with data. It opens a Wi-Fi Direct network and a SOCKS5 proxy.', alt: 'Share (Host) screen with connection details' },
       client: { title: 'Connect another phone', body: 'Join the Wi-Fi, enter 192.168.49.1:8080 and tap START VPN. Every app on that phone goes online.', alt: 'Connect (Client) screen with the VPN tunnel active' },
-      windows: { title: 'Bring your laptop', body: 'The Windows client adds a virtual network adapter, so every game and app uses the phone\'s connection.' },
+      windows: { title: 'Bring your laptop', body: 'The Windows and Linux clients add a virtual network adapter, so every game and app uses the phone\'s connection.' },
       console: { title: 'Share to consoles and TVs', body: 'The laptop passes the connection on to a PS5, Xbox, Switch or TV over its Wi-Fi hotspot or an Ethernet cable.' },
     },
   },
@@ -50,19 +50,19 @@ const en = {
     items: [
       { icon: 'share', title: 'Wi-Fi Direct sharing', body: 'A direct phone-to-device link instead of Android\'s built-in hotspot.' },
       { icon: 'pad', title: 'UDP for games', body: 'Roblox, Discord voice and other real-time traffic work. MTU is tuned for games.' },
-      { icon: 'users', title: 'Many devices at once', body: 'Android and Windows clients connect together, and one busy device can\'t hog the host.' },
+      { icon: 'users', title: 'Many devices at once', body: 'Android, Windows and Linux clients connect together, and one busy device can\'t hog the host.' },
       { icon: 'moon', title: 'Stays on when locked', body: 'A foreground service and wake lock keep the host running with the screen locked or the app swiped away.' },
-      { icon: 'laptop', title: 'Full VPN on Windows', body: 'A TUN adapter captures all traffic, so games and apps need no proxy settings.' },
+      { icon: 'laptop', title: 'Full VPN on Windows and Linux', body: 'A TUN adapter captures all traffic, so games and apps need no proxy settings.' },
       { icon: 'lock', title: 'No root needed', body: 'Uses only the standard Android VpnService and Wi-Fi Direct APIs.' },
     ],
   },
   how: {
     eyebrow: 'How it works', title: 'One phone has the data. Everything else rides on it.',
     lede: 'The host phone opens a Wi-Fi Direct network and a local proxy. Devices that join send all their traffic out through that phone.',
-    d: { aria: 'Diagram: mobile data reaches the host phone, which shares it over Wi-Fi Direct with an Android phone and a Windows laptop; the laptop passes it on to a game console.', mobile: 'Mobile data', host: 'Host phone', shareMode: 'SHARE MODE', android: 'Android phone', connectMode: 'CONNECT MODE · VPN', laptop: 'Windows laptop', console: 'Console / TV', share: 'SHARE' },
+    d: { aria: 'Diagram: mobile data reaches the host phone, which shares it over Wi-Fi Direct with an Android phone and a laptop; the laptop passes it on to a game console.', mobile: 'Mobile data', host: 'Host phone', shareMode: 'SHARE MODE', android: 'Android phone', connectMode: 'CONNECT MODE · VPN', laptop: 'Laptop', console: 'Console / TV', share: 'SHARE' },
     steps: [
       { title: 'The host phone starts sharing', body: 'Tap <b>START SERVICE</b> on the phone with data. It opens a Wi-Fi Direct network named <code>DIRECT-HotspotBypass</code>.' },
-      { title: 'Other devices join', body: 'Android phones and Windows laptops join that Wi-Fi, then turn on the VPN in the app. All their traffic goes through the host.' },
+      { title: 'Other devices join', body: 'Android phones, Windows PCs and Linux laptops join that Wi-Fi, then turn on the VPN in the app. All their traffic goes through the host.' },
       { title: 'The laptop passes it on', body: 'PS5, Xbox, Switch and TVs can\'t run the app, so they connect through the Windows laptop\'s hotspot or an Ethernet cable.' },
     ],
   },
@@ -74,7 +74,7 @@ const en = {
   },
   guide: {
     eyebrow: 'Setup guide', title: 'What do you want to connect?', lede: 'Start with the host phone, then pick the device you\'re connecting.',
-    tabs: { host: '1. Host phone', android: 'Android phone', windows: 'Windows laptop', console: 'Console / TV' },
+    tabs: { host: '1. Host phone', android: 'Android phone', windows: 'Windows laptop', linux: 'Linux laptop', console: 'Console / TV' },
     copyLabels: { ssid: 'SSID', password: 'Password', ip: 'Proxy IP', port: 'Port' },
     troubleTitle: 'If something goes wrong',
     issue: 'Problem', fix: 'What to do',
@@ -122,6 +122,21 @@ const en = {
           ['Virtual adapter not created', 'Run as administrator and turn off other VPN software.'],
         ],
       },
+      linux: {
+        who: 'For <b>Linux</b> laptops and PCs with Wi-Fi (Ubuntu 22.04+ / Debian 12+). Needs Python 3 and pkexec.',
+        steps: [
+          { title: 'Install the Linux client', body: 'Download the AppImage and make it executable (<code>chmod +x</code>), or install the .deb. On Ubuntu 24.04+ without libfuse2, run the AppImage with <code>--appimage-extract-and-run</code>.' },
+          { title: 'Join the host\'s Wi-Fi', body: 'Connect to <code>DIRECT-HotspotBypass</code> from your network settings, with password <code>87654321</code>.' },
+          { title: 'Connect the VPN', body: 'Enter <span class="ui">Phone IP Address</span> <code>192.168.49.1</code> and <span class="ui">SOCKS5 Port</span> <code>8080</code>, then click <span class="ui">Connect VPN</span>. The first run downloads tun2socks; approve the polkit prompt and wait for <b>Connected</b>.' },
+        ],
+        tip: 'Network setup runs through a small root helper, so the app never runs as root. The .deb remembers the authorization for a few minutes; the AppImage may ask every time.',
+        trouble: [
+          ['AppImage won\'t start', 'Install <code>libfuse2</code> (Ubuntu 24.04+) or run it with <code>--appimage-extract-and-run</code>.'],
+          ['No internet after connecting', 'Click Disconnect, then Connect VPN again. Check the phone is still sharing. If DNS fails, make sure systemd-resolved is running.'],
+          ['No password prompt appears', 'Install <code>pkexec</code> (policykit-1), or start a polkit authentication agent on minimal desktops.'],
+          ['Can\'t join the phone\'s Wi-Fi', 'Some Wi-Fi cards and drivers refuse Wi-Fi Direct groups. Try another adapter, or use the Android app on that device instead.'],
+        ],
+      },
       console: {
         who: 'Consoles and TVs go online through a <b>connected Windows laptop</b>. Finish the Windows steps first.',
         steps: [
@@ -142,10 +157,14 @@ const en = {
   download: {
     eyebrow: 'Download', title: 'Pick your download', lede: 'The host phone and Android clients use the same APK.',
     start: 'Start here',
+    arm64: 'ARM64',
     cards: {
       apk: { kind: 'Android', title: 'Android app', reqs: ['Android 7.0 or newer', 'Wi-Fi Direct support', 'No root'], btn: 'Download APK' },
       installer: { kind: 'Windows', title: 'Windows installer', reqs: ['Windows 10 / 11, 64-bit', 'Administrator rights', 'Start menu shortcut'], btn: 'Download installer' },
       zip: { kind: 'Windows portable', title: 'Portable ZIP', reqs: ['No install', 'Extract fully, then run', 'Runs from a USB drive'], btn: 'Download ZIP' },
+      zipArm64: { kind: 'Windows on ARM', title: 'ARM64 portable', reqs: ['Windows 11 on ARM64', 'Snapdragon X and similar', 'Extract fully, then run'], btn: 'Download ARM64 ZIP' },
+      appimage: { kind: 'Linux', title: 'AppImage', reqs: ['x86_64 or ARM64', 'No install: chmod +x and run', 'Needs Python 3 and pkexec'], btn: 'Download AppImage' },
+      deb: { kind: 'Linux · Debian/Ubuntu', title: '.deb package', reqs: ['amd64 or arm64', 'Ubuntu 22.04+ / Debian 12+', 'Menu entry and polkit policy'], btn: 'Download .deb' },
     },
     hashTitle: 'Verify your download (SHA-256)',
     hashHow: 'On Windows run <code>certutil -hashfile &lt;file&gt; SHA256</code>. On macOS or Linux run <code>sha256sum &lt;file&gt;</code>.',
@@ -159,8 +178,11 @@ const en = {
       'The APK file name changed from <code>Hotspot_Bypass_VPN.apk</code> to <code>Hotspot-Bypass-VPN.apk</code>.',
       'The Windows client now ships as an installer or a portable ZIP instead of a single .exe.',
     ] },
-    build: { title: 'Build from source', android: 'Android app', windows: 'Windows client', exe: 'Build the standalone package with <code>build_exe.bat</code>.' },
+    build: { title: 'Build from source', android: 'Android app', windows: 'Windows client', linux: 'Linux client', exe: 'Build the standalone package with <code>build_exe.bat</code>.', linuxNote: 'Build the AppImage and .deb with <code>packaging/linux/build_linux.sh</code>.' },
     changelog: { title: 'Changelog', entries: [
+      { v: '6.1.0', date: 'December 2026', items: ['Added: Linux client — AppImage and .deb for x86_64 and ARM64', 'Linux: all traffic and DNS go through the phone via tun2socks', 'Linux: network setup uses a polkit-authorized helper, so the app never runs as root', 'Windows and Android are unchanged'] },
+      { v: '6.0.2', date: 'December 2026', items: ['Added: Windows ARM64 portable build for Snapdragon X and similar laptops', 'Fixed: the ARM64 tun2socks and wintun files are downloaded even when the x64 build runs under emulation', 'Changed: the console sharing card is temporarily disabled in the Windows client'] },
+      { v: '6.0.1', date: 'November 2026', items: ['Fixed: first connect failed with a 502 error on slow mobile connections', 'Improved: clearer connection errors and a reachability check before changing routes'] },
       { v: '6.0.0', date: 'October 2026', items: ['Fixed: the second device had no internet when several connected (#13)', 'Fixed: UDP traffic mixing between clients', 'Fixed: connection counts leaking when a client disconnects', 'Added: console sharing over Windows Mobile Hotspot or Ethernet', 'Added: per-device connection limits', 'Improved: compact Connect & Share layout with light and dark theme on Windows'] },
       { v: '5.0.0', date: 'June 2026', items: ['Windows client with a TUN adapter that captures all traffic', 'Automatic crash recovery and health checks every 15 seconds', 'Installer and portable ZIP downloads'] },
       { v: '4.0.0', date: 'June 2026', items: ['Windows client moved to CustomTkinter', 'Modernized Windows build'] },
@@ -187,7 +209,8 @@ const en = {
       { q: 'Does streaming work?', a: 'Yes. Netflix, YouTube and other streaming services work normally.' },
       { q: 'Why does Windows need administrator rights?', a: 'It creates a virtual network adapter and changes the routing table. Every VPN app on Windows needs this.' },
       { q: 'Can I use a desktop PC?', a: 'Yes, if it has Wi-Fi. A desktop without Wi-Fi can use a USB Wi-Fi adapter.' },
-      { q: 'Does it work on Mac?', a: 'The desktop client is Windows only. A Mac can join the network a Windows laptop shares, or set a manual SOCKS5 proxy to <code>192.168.49.1:8080</code> for browsing.' },
+      { q: 'Does it work on Mac?', a: 'The desktop client supports Windows and Linux. A Mac can join the network a Windows laptop shares, or set a manual SOCKS5 proxy to <code>192.168.49.1:8080</code> for browsing.' },
+      { q: 'Does it work on Linux?', a: 'Yes. Download the AppImage or .deb for x86_64 or ARM64. The client needs <b>Python 3</b>, <b>pkexec</b> and <code>iproute2</code>. The GUI never runs as root; network setup goes through a polkit-authorized helper.' },
       { q: 'Can my PS5 connect straight to the phone?', a: 'No. A PS5 can\'t run the app or use a SOCKS5 proxy, so it goes through a Windows laptop. That adds about 5–15 ms.' },
       { q: 'Does the laptop need a second Wi-Fi adapter?', a: 'Many laptops can stay on the VPN and run a hotspot on one adapter. If yours can\'t, use a cheap USB Wi-Fi adapter for the hotspot, or an Ethernet cable.' },
       { q: 'Why is my console\'s NAT type strict?', a: 'Mobile carriers often block incoming connections. Downloads and most games work, but some peer-to-peer games may not.' },

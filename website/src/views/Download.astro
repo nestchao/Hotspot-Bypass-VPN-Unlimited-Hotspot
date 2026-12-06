@@ -11,7 +11,11 @@ const cards = [
   { key: 'apk', icon: 'android', file: f.apk, c: dl.cards.apk, main: true },
   { key: 'installer', icon: 'windows', file: f.installer, c: dl.cards.installer, main: false },
   { key: 'zip', icon: 'windows', file: f.zip, c: dl.cards.zip, main: false },
+  { key: 'zipArm64', icon: 'windows', file: f.zipArm64, c: dl.cards.zipArm64, main: false },
+  { key: 'appimage', icon: 'linux', file: f.appimage, c: dl.cards.appimage, main: false, alt: f.appimageArm64 },
+  { key: 'deb', icon: 'linux', file: f.deb, c: dl.cards.deb, main: false, alt: f.debArm64 },
 ];
+const hashFiles = [f.apk, f.installer, f.zip, f.zipArm64, f.appimage, f.appimageArm64, f.deb, f.debArm64];
 ---
 <Base lang={lang} page="/download/" meta={d.meta.download}>
   <section class="page-head">
@@ -35,6 +39,7 @@ const cards = [
             <div style="display:grid;gap:8px">
               <a class:list={['btn', card.main ? 'btn-primary' : 'btn-ghost']} href={card.file.url}><svg><use href="#i-down"/></svg><span>{card.c.btn}</span></a>
               <span class="file">{card.file.name}</span>
+              {'alt' in card && card.alt && <a class="file alt" href={card.alt.url}>{dl.arm64}: {card.alt.name}</a>}
             </div>
           </div>
         ))}
@@ -43,7 +48,7 @@ const cards = [
       <div class="dl-more">
         <div class="hashes">
           <h3>{dl.hashTitle}</h3>
-          {cards.map((card) => <div class="hash-row"><b>{card.file.name}</b><code>{card.file.sha256}</code><button type="button" data-copy={card.file.sha256}>{d.common.copy}</button></div>)}
+          {hashFiles.map((file) => <div class="hash-row"><b>{file.name}</b><code>{file.sha256}</code><button type="button" data-copy={file.sha256}>{d.common.copy}</button></div>)}
           <p class="hash-how" set:html={dl.hashHow} />
         </div>
         <div class="defender">
@@ -69,6 +74,12 @@ cd Hotspot-Bypass-VPN-Unlimited-Hotspot
 pip install -r requirements.txt
 python main.py</code></pre>
           <p set:html={dl.build.exe} />
+          <h4>{dl.build.linux}</h4>
+          <pre><code>cd Hotspot-Bypass-VPN-Unlimited-Hotspot/laptop_proxy
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+python main.py</code></pre>
+          <p set:html={dl.build.linuxNote} />
         </div>
       </div>
 
