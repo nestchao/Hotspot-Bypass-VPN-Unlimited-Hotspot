@@ -24,8 +24,19 @@ env:
 
 jobs:
   build-windows:
-    name: Build Windows client
-    runs-on: windows-latest
+    name: Build Windows client (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+            installer: true
+          # Native ARM64 build: ships an ARM64 Python and the ARM64 TUN driver.
+          - arch: arm64
+            runner: windows-11-arm
+            installer: false
     defaults:
       run:
         working-directory: laptop_proxy
@@ -34,6 +45,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          architecture: ${{ matrix.arch }}
       - name: Remove stale generated files that older commits left in the repo
         shell: pwsh
         run: Remove-Item -Recurse -Force venv, build, ../windows_app/build -ErrorAction SilentlyContinue
@@ -46,7 +58,12 @@ jobs:
       - name: Build portable package
         shell: cmd
         run: build_exe.bat
+      - name: Name the portable package for this architecture
+        if: matrix.arch == 'arm64'
+        shell: pwsh
+        run: Rename-Item dist/Hotspot_Bypass_VPN_Windows_Portable.zip Hotspot_Bypass_VPN_Windows_ARM64_Portable.zip
       - name: Build installer
+        if: matrix.installer
         shell: pwsh
         run: |
           if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
@@ -59,18 +76,21 @@ jobs:
       - name: Check the packages
         shell: pwsh
         run: |
-          foreach ($f in 'dist/Hotspot_Bypass_VPN_Windows_Portable.zip', 'Output/HotspotBypassVPNSetup.exe') {
+          $zip = if ('${{ matrix.arch }}' -eq 'arm64') { 'dist/Hotspot_Bypass_VPN_Windows_ARM64_Portable.zip' } else { 'dist/Hotspot_Bypass_VPN_Windows_Portable.zip' }
+          $files = @($zip)
+          if ('${{ matrix.installer }}' -eq 'true') { $files += 'Output/HotspotBypassVPNSetup.exe' }
+          foreach ($f in $files) {
             $item = Get-Item $f
             "{0}  {1:N1} MB" -f $f, ($item.Length / 1MB)
             if ($item.Length -lt 5MB) { throw "$f is unexpectedly small" }
           }
-          Expand-Archive dist/Hotspot_Bypass_VPN_Windows_Portable.zip -DestinationPath "$env:RUNNER_TEMP/portable-check"
+          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP/portable-check"
           if (-not (Test-Path "$env:RUNNER_TEMP/portable-check/Hotspot_Bypass_VPN_Windows/Hotspot_Bypass_VPN_Windows.exe")) { throw "portable zip has no client exe" }
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-packages
+          name: windows-packages-${{ matrix.arch }}
           path: |
-            laptop_proxy/dist/Hotspot_Bypass_VPN_Windows_Portable.zip
+            laptop_proxy/dist/*_Portable.zip
             laptop_proxy/Output/HotspotBypassVPNSetup.exe
           if-no-files-found: error
 
@@ -94,9 +114,10 @@ jobs:
           find artifacts -type f
           cp "$(find artifacts -name HotspotBypassVPNSetup.exe | head -n1)" release/HotspotBypassVPNSetup.exe
           cp "$(find artifacts -name Hotspot_Bypass_VPN_Windows_Portable.zip | head -n1)" release/Hotspot_Bypass_VPN_Windows.zip
+          cp "$(find artifacts -name Hotspot_Bypass_VPN_Windows_ARM64_Portable.zip | head -n1)" release/Hotspot_Bypass_VPN_Windows_ARM64.zip
           gh release download "$APK_FROM_TAG" --repo "$GITHUB_REPOSITORY" --pattern Hotspot-Bypass-VPN.apk --dir release
           echo "$APK_SHA256  release/Hotspot-Bypass-VPN.apk" | sha256sum --check
-          (cd release && sha256sum Hotspot-Bypass-VPN.apk HotspotBypassVPNSetup.exe Hotspot_Bypass_VPN_Windows.zip > SHA256SUMS.txt)
+          (cd release && sha256sum Hotspot-Bypass-VPN.apk HotspotBypassVPNSetup.exe Hotspot_Bypass_VPN_Windows.zip Hotspot_Bypass_VPN_Windows_ARM64.zip > SHA256SUMS.txt)
           cat release/SHA256SUMS.txt
       - name: Write release notes
         run: |
@@ -126,7 +147,8 @@ jobs:
           | :--- | :--- | :--- |
           | \`Hotspot-Bypass-VPN.apk\` | Android 7.0+ (host) | \`$(sha_of Hotspot-Bypass-VPN.apk)\` |
           | \`HotspotBypassVPNSetup.exe\` | Windows 10/11 (installer) | \`$(sha_of HotspotBypassVPNSetup.exe)\` |
-          | \`Hotspot_Bypass_VPN_Windows.zip\` | Windows 10/11 (portable) | \`$(sha_of Hotspot_Bypass_VPN_Windows.zip)\` |
+          | \`Hotspot_Bypass_VPN_Windows.zip\` | Windows 10/11 x64 (portable) | \`$(sha_of Hotspot_Bypass_VPN_Windows.zip)\` |
+          | \`Hotspot_Bypass_VPN_Windows_ARM64.zip\` | Windows 11 on ARM64 (portable) | \`$(sha_of Hotspot_Bypass_VPN_Windows_ARM64.zip)\` |
 
           The portable ZIP must be **fully extracted** before running. The Windows files are unsigned, so SmartScreen or Windows Defender may warn on first run; see the antivirus note in the ${APK_FROM_TAG} release notes (#11).
 

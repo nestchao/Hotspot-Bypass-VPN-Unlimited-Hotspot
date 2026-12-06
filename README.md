@@ -56,7 +56,7 @@ Your plan says "unlimited data", but the hotspot is capped at a few GB, throttle
 - 👥 **Many devices at once.** Up to 256 connections in total and 128 per device, so one busy client can't hog the host.
 - 🔒 **Stays on when locked.** A foreground service and wake lock keep sharing alive with the screen off or the app swiped away.
 - 💻 **Full VPN on Windows.** A virtual adapter (TUN) sends every app and game through the phone. No proxy settings needed.
-- 📺 **Consoles and TVs.** The Windows client shares its connection to a PS5, Xbox, Switch or smart TV over Mobile Hotspot or an Ethernet cable.
+- 📺 **Consoles and TVs.** The Windows client shares its connection to a PS5, Xbox, Switch or smart TV over Mobile Hotspot or an Ethernet cable. *(Temporarily disabled in the Windows client.)*
 - 🩺 **Self-healing.** The Windows client checks the connection every 15 seconds and recovers on its own.
 - 🚫 **No root, no account, no ads.**
 
@@ -96,6 +96,7 @@ Install the APK, open **Share (Host)**, pick **5 GHz** for gaming, and tap **STA
 | **Android** (host and client) | [Hotspot-Bypass-VPN.apk](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot-Bypass-VPN.apk) | Android 7.0+, Wi-Fi Direct |
 | **Windows** installer | [HotspotBypassVPNSetup.exe](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/HotspotBypassVPNSetup.exe) | Windows 10/11 64-bit, admin rights |
 | **Windows** portable | [Hotspot_Bypass_VPN_Windows.zip](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot_Bypass_VPN_Windows.zip) | Extract fully before running |
+| **Windows ARM64** portable | [Hotspot_Bypass_VPN_Windows_ARM64.zip](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot_Bypass_VPN_Windows_ARM64.zip) | Windows 11 on ARM (Snapdragon X etc.). Extract fully before running |
 
 SHA-256 hashes and the changelog are on the **[download page](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/download/)**.
 

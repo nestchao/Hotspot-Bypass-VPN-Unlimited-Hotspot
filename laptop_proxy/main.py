@@ -21,6 +21,33 @@ if IS_WINDOWS:
     import winreg
     import ctypes
 
+# The "Share with consoles & devices" card (Windows Internet Connection Sharing)
+# is switched off. Flip this to True to bring it back.
+CONSOLE_SHARING_ENABLED = False
+
+
+def native_arch():
+    """Return "arm64" or "amd64" for the machine Windows is running on.
+
+    platform.machine() describes the Python process, so an x64 build running
+    under emulation on Windows-on-ARM reports AMD64 even though the TUN driver
+    must be ARM64. Windows exposes the real architecture in
+    PROCESSOR_ARCHITEW6432 for emulated processes.
+    """
+    candidates = (
+        os.environ.get("PROCESSOR_ARCHITEW6432"),
+        os.environ.get("PROCESSOR_ARCHITECTURE"),
+        platform.machine(),
+    )
+    for value in candidates:
+        value = (value or "").lower()
+        if "arm" in value or "aarch" in value:
+            return "arm64"
+        if value in ("amd64", "x86_64", "x64"):
+            return "amd64"
+    return "amd64"
+
+
 # Constants for binary management
 CONFIG_DIR = os.path.join(os.environ.get("APPDATA", "."), "LaptopProxy")
 BIN_DIR = os.path.join(CONFIG_DIR, "bin")
@@ -89,17 +116,25 @@ class TunManager:
         t2s_path = os.path.join(BIN_DIR, "tun2socks.exe")
         wt_path  = os.path.join(BIN_DIR, "wintun.dll")
 
-        if os.path.exists(t2s_path) and os.path.exists(wt_path):
-            return t2s_path
+        wt_arch = native_arch()
+        arch_marker = os.path.join(BIN_DIR, "arch.txt")
+        try:
+            with open(arch_marker) as f:
+                cached_arch = f.read().strip()
+        except OSError:
+            cached_arch = ""
 
-        # Determine architecture
-        arch = platform.machine().lower()
-        if 'arm' in arch or 'aarch' in arch:
-            t2s_url = "https://github.com/xjasonlyu/tun2socks/releases/download/v2.5.2/tun2socks-windows-arm64.zip"
-            wt_arch = "arm64"
-        else:
-            t2s_url = "https://github.com/xjasonlyu/tun2socks/releases/download/v2.5.2/tun2socks-windows-amd64.zip"
-            wt_arch = "amd64"
+        if os.path.exists(t2s_path) and os.path.exists(wt_path):
+            # Binaries saved before the arch marker existed were the x64 ones.
+            if (cached_arch or "amd64") == wt_arch:
+                return t2s_path
+            self.log(f"Replacing {cached_arch or 'amd64'} VPN files with {wt_arch} ones...")
+            for stale in (t2s_path, wt_path):
+                try:
+                    os.remove(stale)
+                except OSError:
+                    pass
+        t2s_url = f"https://github.com/xjasonlyu/tun2socks/releases/download/v2.5.2/tun2socks-windows-{wt_arch}.zip"
 
         self.log("Downloading VPN dependencies through bridge...")
         # Start a temporary bridge for downloading
@@ -132,6 +167,8 @@ class TunManager:
                     wt_file = f"wintun/bin/{wt_arch}/wintun.dll"
                     with open(wt_path, "wb") as f:
                         f.write(z.read(wt_file))
+            with open(arch_marker, "w") as f:
+                f.write(wt_arch)
             self.log("Dependencies downloaded successfully.")
         except Exception as e:
             self.log(f"Download failed: {e}")
@@ -695,7 +732,8 @@ class App:
             self.content, fg_color=self.CARD, corner_radius=13,
             border_width=1, border_color=self.BORDER
         )
-        self.bridge_card.pack(fill="x", pady=(0, 12))
+        if CONSOLE_SHARING_ENABLED:
+            self.bridge_card.pack(fill="x", pady=(0, 12))
         self.bridge_card.grid_columnconfigure(0, weight=1)
         self.bridge_eyebrow = ctk.CTkLabel(
             self.bridge_card, text="02  OUTBOUND DISTRIBUTION", font=("Segoe UI", 9, "bold"),
@@ -843,7 +881,8 @@ class App:
         ).pack(anchor="e", padx=16, pady=(6, 12))
 
         self._update_bridge_button()
-        threading.Thread(target=self._load_hotspot_info, daemon=True).start()
+        if CONSOLE_SHARING_ENABLED:
+            threading.Thread(target=self._load_hotspot_info, daemon=True).start()
 
     def _load_hotspot_info(self):
         try:
