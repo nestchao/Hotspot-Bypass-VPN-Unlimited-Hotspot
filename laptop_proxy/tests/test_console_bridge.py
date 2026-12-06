@@ -6,6 +6,10 @@ import sys
 
 import pytest
 
+# console_bridge drives Windows Internet Connection Sharing with PowerShell.
+if sys.platform != "win32":
+    pytest.skip("console sharing is Windows-only", allow_module_level=True)
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from console_bridge import (
     BridgeError,

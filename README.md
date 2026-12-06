@@ -17,6 +17,7 @@ Your carrier sees normal phone traffic, not tethering. 100% free and open source
 [![License: MIT](https://img.shields.io/badge/license-MIT-2a1a40?style=flat-square)](LICENSE)
 ![Android 7.0+](https://img.shields.io/badge/Android-7.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white)
+![Linux](https://img.shields.io/badge/Linux-x86__64%20%7C%20ARM64-FCC624?style=flat-square&logo=linux&logoColor=black)
 
 ### [🌐 Website](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/) · [⬇️ Download](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/download/) · [📖 Setup guide](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/guide/) · [❓ FAQ](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/faq/) · [🇨🇳 中文](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/zh/)
 
@@ -42,7 +43,7 @@ Your plan says "unlimited data", but the hotspot is capped at a few GB, throttle
 | Hotspot speed throttling | Common | **None*** |
 | Root needed | No | No |
 | Works for phones, laptops, consoles and TVs | Yes | Yes |
-| Full VPN on Windows (games, every app) | n/a | Yes |
+| Full VPN on Windows and Linux (games, every app) | n/a | Yes |
 | UDP for games and voice chat | Yes | Yes |
 | Price | Carrier add-on | **Free** |
 
@@ -55,9 +56,9 @@ Your plan says "unlimited data", but the hotspot is capped at a few GB, throttle
 - 🎮 **Built for gaming.** UDP support for Roblox, Discord voice and other real-time traffic, with MTU tuned to 1350.
 - 👥 **Many devices at once.** Up to 256 connections in total and 128 per device, so one busy client can't hog the host.
 - 🔒 **Stays on when locked.** A foreground service and wake lock keep sharing alive with the screen off or the app swiped away.
-- 💻 **Full VPN on Windows.** A virtual adapter (TUN) sends every app and game through the phone. No proxy settings needed.
+- 💻 **Full VPN on Windows and Linux.** A virtual adapter (TUN) sends every app and game through the phone. No proxy settings needed.
 - 📺 **Consoles and TVs.** The Windows client shares its connection to a PS5, Xbox, Switch or smart TV over Mobile Hotspot or an Ethernet cable. *(Temporarily disabled in the Windows client.)*
-- 🩺 **Self-healing.** The Windows client checks the connection every 15 seconds and recovers on its own.
+- 🩺 **Self-healing.** The desktop client checks the connection every 15 seconds and recovers on its own.
 - 🚫 **No root, no account, no ads.**
 
 ## 🧭 How it works
@@ -66,7 +67,7 @@ Your plan says "unlimited data", but the hotspot is capped at a few GB, throttle
 flowchart LR
     A["📶 Mobile data<br/>4G / 5G"] --> B["📱 Host phone<br/>Share mode"]
     B -- "Wi-Fi Direct" --> C["📱 Android phone<br/>Connect mode · VPN"]
-    B -- "Wi-Fi Direct" --> D["💻 Windows laptop<br/>Full VPN"]
+    B -- "Wi-Fi Direct" --> D["💻 Windows / Linux laptop<br/>Full VPN"]
     D -- "Hotspot or Ethernet" --> E["🎮 PS5 · Xbox · Switch · TV"]
 ```
 
@@ -87,6 +88,7 @@ Install the APK, open **Share (Host)**, pick **5 GHz** for gaming, and tap **STA
 |---|---|
 | 📱 **Android phone** | Join the Wi-Fi above, open **Connect (Client)**, enter `192.168.49.1` and `8080`, then tap **START VPN**. |
 | 💻 **Windows laptop** | Join the Wi-Fi, open the Windows client, enter the phone IP and SOCKS5 port, then click **Connect VPN**. |
+| 🐧 **Linux laptop** | Join the Wi-Fi, open the Linux client, enter the phone IP and SOCKS5 port, then click **Connect VPN**. Enter your password when the administrator prompt appears. |
 | 🎮 **Console or TV** | Connect the laptop first. Under **Share with consoles & devices**, pick Wi-Fi Hotspot or Ethernet Cable, then click **Start Sharing Network**. On the console, leave IP and DNS automatic and the proxy off. |
 
 ## ⬇️ Download
@@ -97,11 +99,19 @@ Install the APK, open **Share (Host)**, pick **5 GHz** for gaming, and tap **STA
 | **Windows** installer | [HotspotBypassVPNSetup.exe](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/HotspotBypassVPNSetup.exe) | Windows 10/11 64-bit, admin rights |
 | **Windows** portable | [Hotspot_Bypass_VPN_Windows.zip](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot_Bypass_VPN_Windows.zip) | Extract fully before running |
 | **Windows ARM64** portable | [Hotspot_Bypass_VPN_Windows_ARM64.zip](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot_Bypass_VPN_Windows_ARM64.zip) | Windows 11 on ARM (Snapdragon X etc.). Extract fully before running |
+| **Linux** AppImage (x86_64) | [Hotspot_Bypass_VPN_Linux-x86_64.AppImage](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot_Bypass_VPN_Linux-x86_64.AppImage) | Ubuntu 22.04+ / Debian 12+, Python 3 and pkexec. `chmod +x` before running |
+| **Linux** AppImage (ARM64) | [Hotspot_Bypass_VPN_Linux-aarch64.AppImage](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot_Bypass_VPN_Linux-aarch64.AppImage) | Ubuntu 22.04+ / Debian 12+, Python 3 and pkexec. `chmod +x` before running |
+| **Linux** .deb (x86_64) | [Hotspot_Bypass_VPN_Linux_amd64.deb](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot_Bypass_VPN_Linux_amd64.deb) | Debian 12+ / Ubuntu 22.04+, amd64 |
+| **Linux** .deb (ARM64) | [Hotspot_Bypass_VPN_Linux_arm64.deb](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot_Bypass_VPN_Linux_arm64.deb) | Debian 12+ / Ubuntu 22.04+, arm64 (Raspberry Pi 4/5 etc.) |
 
 SHA-256 hashes and the changelog are on the **[download page](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/download/)**.
 
 > [!NOTE]
 > Windows Defender may flag the Windows client as `Trojan:Win32/Wacatac.H!ml`. This is a machine-learning false positive: the client downloads helper files and changes routes and DNS, which looks like VPN hijacking. Verify the SHA-256 hash or run it from source. See [issue #11](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues/11).
+>
+> The Linux client needs `iproute2` (included in a normal desktop install). The .deb installs a polkit policy, so the administrator password is remembered for a few minutes. The AppImage asks every time it changes the network configuration. Joining the phone's Wi-Fi Direct network depends on the Wi-Fi card and driver; if your adapter cannot join a `DIRECT-…` group, use the Android client instead.
+>
+> On Ubuntu 24.04 and newer the AppImage may need FUSE 2: install `libfuse2`, or run it with `--appimage-extract-and-run`.
 
 ## ❓ FAQ
 
@@ -148,6 +158,15 @@ python main.py          # run as Administrator
 build_exe.bat           # optional: build the portable package
 ```
 
+**Linux client** (Python)
+```bash
+cd laptop_proxy
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+python main.py          # the network helper asks for your password
+bash packaging/linux/build_linux.sh   # optional: AppImage + .deb (VERSION=x.y.z to set the version)
+```
+
 **Website** (Astro)
 ```bash
 cd website
@@ -165,13 +184,14 @@ npm run dev
 | Persistence | Foreground service, WakeLock, AlarmManager restart |
 | Connection limits | 256 total, 128 per client IP; 10-minute TCP and 5-minute UDP idle cleanup; 64 KB pipe buffers |
 | Windows client | CustomTkinter UI, Wintun + tun2socks virtual adapter, health check every 15 s |
+| Linux client | CustomTkinter UI, kernel TUN device (`hbvpn0`) + tun2socks, root setup through a pkexec helper; systemd-resolved for DNS |
 | Console sharing | Windows Internet Connection Sharing to Mobile Hotspot or a chosen Ethernet adapter; previous sharing settings are restored on stop |
 
 </details>
 
 ## 🤝 Contributing
 
-Bug reports, ideas and pull requests are welcome. When reporting a problem, include your phone model, Android or Windows version, and the app's debug log.
+Bug reports, ideas and pull requests are welcome. When reporting a problem, include your phone model, Android, Windows or Linux version, and the app's debug log.
 
 - 🐛 [Report a bug](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues/new)
 - 💬 [Browse issues](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues)

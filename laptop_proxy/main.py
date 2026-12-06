@@ -4,35 +4,66 @@ import threading
 import socket
 import struct
 import select
+import signal
 import sys
 import os
 import time
 import subprocess
 import urllib.request
-import zipfile
-import io
 import platform
-from console_bridge import BridgeError, IcsManager
-# import symbols
+from netplatform import create_backend
 
-# --- Windows specific imports ---
+# --- Platform specific imports ---
 IS_WINDOWS = sys.platform == "win32"
 if IS_WINDOWS:
     import winreg
     import ctypes
+    from console_bridge import BridgeError, IcsManager
+else:
+    class BridgeError(RuntimeError):
+        """Console sharing is only available on Windows."""
+
+    class IcsManager:
+        """No-op stand-in so the UI code paths stay identical off Windows."""
+
+        active = False
+        needs_cleanup = False
+
+        def __init__(self, log_fn=print):
+            self.log = log_fn
+
+        def list_ethernet(self):
+            return []
+
+        def hotspot_info(self):
+            return "", ""
+
+        def start(self, mode, ethernet_guid=None):
+            raise BridgeError("Console sharing is only available on Windows.")
+
+        def stop(self):
+            pass
+
+
+PLATFORM_NAME = {
+    "win32": "Windows",
+    "linux": "Linux",
+}.get(sys.platform, platform.system() or sys.platform)
 
 # The "Share with consoles & devices" card (Windows Internet Connection Sharing)
 # is switched off. Flip this to True to bring it back.
 CONSOLE_SHARING_ENABLED = False
+CONSOLE_SHARING_AVAILABLE = IS_WINDOWS
 
 
 def native_arch():
-    """Return "arm64" or "amd64" for the machine Windows is running on.
+    """Return "arm64" or "amd64" for the machine the client is running on.
 
     platform.machine() describes the Python process, so an x64 build running
     under emulation on Windows-on-ARM reports AMD64 even though the TUN driver
     must be ARM64. Windows exposes the real architecture in
-    PROCESSOR_ARCHITEW6432 for emulated processes.
+    PROCESSOR_ARCHITEW6432 for emulated processes. Linux reports the real
+    architecture directly (x86_64/aarch64).
     """
     candidates = (
         os.environ.get("PROCESSOR_ARCHITEW6432"),
@@ -49,7 +80,13 @@ def native_arch():
 
 
 # Constants for binary management
-CONFIG_DIR = os.path.join(os.environ.get("APPDATA", "."), "LaptopProxy")
+if IS_WINDOWS:
+    CONFIG_DIR = os.path.join(os.environ.get("APPDATA", "."), "LaptopProxy")
+else:
+    CONFIG_DIR = os.path.join(
+        os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
+        "hotspot-bypass",
+    )
 BIN_DIR = os.path.join(CONFIG_DIR, "bin")
 
 # Reaching the phone is a LAN hop, so it should answer almost immediately.
@@ -93,8 +130,8 @@ def probe_phone(host, port, timeout=PHONE_CONNECT_TIMEOUT):
 
 class TunManager:
     """
-    Manages tun2socks & wintun.dll. 
-    Creates a Virtual Network Adapter to capture 100% of Windows traffic.
+    Manages the tun2socks process and the platform TUN device.
+    Captures 100% of the PC's traffic through a virtual network adapter.
     """
     def __init__(self, phone_ip, phone_port, local_port, log_fn, on_tunnel_lost=None):
         self.on_tunnel_lost = on_tunnel_lost
@@ -106,35 +143,16 @@ class TunManager:
         self._monitoring_active = False
         self._connection_healthy = False
         self._restarting = False
+        self.backend = create_backend(log_fn, BIN_DIR)
 
-    def _clean_routes(self):
-        subprocess.run(["route", "delete", "0.0.0.0", "mask", "128.0.0.0"], capture_output=True)
-        subprocess.run(["route", "delete", "128.0.0.0", "mask", "128.0.0.0"], capture_output=True)
+    def _download(self, url):
+        with urllib.request.urlopen(url, timeout=30) as response:
+            return response.read()
 
     def _check_dependencies(self):
-        os.makedirs(BIN_DIR, exist_ok=True)
-        t2s_path = os.path.join(BIN_DIR, "tun2socks.exe")
-        wt_path  = os.path.join(BIN_DIR, "wintun.dll")
-
-        wt_arch = native_arch()
-        arch_marker = os.path.join(BIN_DIR, "arch.txt")
-        try:
-            with open(arch_marker) as f:
-                cached_arch = f.read().strip()
-        except OSError:
-            cached_arch = ""
-
-        if os.path.exists(t2s_path) and os.path.exists(wt_path):
-            # Binaries saved before the arch marker existed were the x64 ones.
-            if (cached_arch or "amd64") == wt_arch:
-                return t2s_path
-            self.log(f"Replacing {cached_arch or 'amd64'} VPN files with {wt_arch} ones...")
-            for stale in (t2s_path, wt_path):
-                try:
-                    os.remove(stale)
-                except OSError:
-                    pass
-        t2s_url = f"https://github.com/xjasonlyu/tun2socks/releases/download/v2.5.2/tun2socks-windows-{wt_arch}.zip"
+        arch = native_arch()
+        if self.backend.dependencies_ready(arch):
+            return self.backend.tun2socks_path
 
         self.log("Downloading VPN dependencies through bridge...")
         # Start a temporary bridge for downloading
@@ -150,26 +168,7 @@ class TunManager:
         urllib.request.install_opener(opener)
 
         try:
-            if not os.path.exists(t2s_path):
-                self.log("Downloading tun2socks...")
-                req = urllib.request.urlopen(t2s_url, timeout=30)
-                with zipfile.ZipFile(io.BytesIO(req.read())) as z:
-                    for name in z.namelist():
-                        if name.endswith(".exe"):
-                            with open(t2s_path, "wb") as f:
-                                f.write(z.read(name))
-                            break
-
-            if not os.path.exists(wt_path):
-                self.log("Downloading wintun.dll...")
-                req = urllib.request.urlopen("https://www.wintun.net/builds/wintun-0.14.1.zip", timeout=30)
-                with zipfile.ZipFile(io.BytesIO(req.read())) as z:
-                    wt_file = f"wintun/bin/{wt_arch}/wintun.dll"
-                    with open(wt_path, "wb") as f:
-                        f.write(z.read(wt_file))
-            with open(arch_marker, "w") as f:
-                f.write(wt_arch)
-            self.log("Dependencies downloaded successfully.")
+            self.backend.ensure_dependencies(arch, self._download)
         except Exception as e:
             self.log(f"Download failed: {e}")
             raise e
@@ -178,7 +177,7 @@ class TunManager:
             temp_bridge.stop()
             time.sleep(0.5)
 
-        return t2s_path
+        return self.backend.tun2socks_path
 
     def _probe_phone(self):
         """Fail early, with a clear reason, when the phone's proxy cannot be reached."""
@@ -188,55 +187,45 @@ class TunManager:
         except SocksError as error:
             raise RuntimeError(str(error)) from None
 
-    def start(self):
-        self._probe_phone()
-        t2s_exe = self._check_dependencies()
-        
-        self.log("Cleaning up old routes...")
-        self._clean_routes()
-
-        self.log("Starting VPN Interface...")
-        cmd =[
-            t2s_exe,
-            "-device", "tun://LaptopProxyVPN",
-            "-proxy", f"socks5://{self.phone_ip}:{self.phone_port}",
-            "-loglevel", "warning"
-        ]
-
-        # Hide window on Windows, capture output
-        cflags = 0x08000000 if IS_WINDOWS else 0
-        self.process = subprocess.Popen(cmd, cwd=BIN_DIR, creationflags=cflags,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    def _launch(self, t2s_exe):
+        self.process = subprocess.Popen(
+            self.backend.command(t2s_exe, self.phone_ip, self.phone_port),
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            **self.backend.popen_kwargs(),
+        )
         self._read_tun2socks_output()
 
-        self.log("Waiting for network adapter...")
-        adapter_found = False
-        for _ in range(15):
-            if self.process.poll() is not None:
-                raise RuntimeError("tun2socks exited before its adapter was ready.")
-            res = subprocess.run(["netsh", "interface", "ipv4", "show", "interfaces"], capture_output=True, text=True)
-            if "LaptopProxyVPN" in res.stdout:
-                adapter_found = True
-                break
-            time.sleep(1)
-            
-        if not adapter_found:
-            self.stop()
-            raise Exception("Failed to create Virtual Adapter.")
-
-        time.sleep(2.0) 
-
+    def _configure_and_verify(self):
         self.log("Configuring IP & DNS...")
-        subprocess.run(["netsh", "interface", "ip", "set", "address", "name=LaptopProxyVPN", "static", "10.0.0.2", "255.255.255.0", "10.0.0.1"], check=True, capture_output=True)
-        subprocess.run(["netsh", "interface", "ip", "set", "dns", "name=LaptopProxyVPN", "static", "8.8.8.8"], check=True, capture_output=True)
+        self.backend.configure()
 
         time.sleep(1.0)
 
         self.log("Applying global routes...")
-        subprocess.run(["route", "add", "0.0.0.0", "mask", "128.0.0.0", "10.0.0.1", "metric", "1"], check=True, capture_output=True)
-        subprocess.run(["route", "add", "128.0.0.0", "mask", "128.0.0.0", "10.0.0.1", "metric", "1"], check=True, capture_output=True)
+        self.backend.add_routes()
         with socket.create_connection((self.phone_ip, self.phone_port), timeout=5):
             pass
+
+    def start(self):
+        self._probe_phone()
+        t2s_exe = self._check_dependencies()
+
+        self.log("Cleaning up old routes...")
+        self.backend.clean_routes()
+
+        self.log("Starting VPN Interface...")
+        # Linux must create and configure the TUN device before tun2socks
+        # opens it; on Windows this is a no-op.
+        self.backend.prepare()
+        self._launch(t2s_exe)
+
+        self.log("Waiting for network adapter...")
+        if not self.backend.wait_for_adapter(self.process):
+            self.stop()
+            raise Exception("Failed to create Virtual Adapter.")
+
+        time.sleep(2.0)
+        self._configure_and_verify()
         self.log("Global VPN Active.")
 
         # Start health monitors
@@ -258,7 +247,7 @@ class TunManager:
         self._monitoring_active = False
         self._connection_healthy = False
         self.log("Restoring routes...")
-        self._clean_routes()
+        self.backend.clean_routes()
 
         if self.process:
             self.log("Stopping VPN process...")
@@ -268,8 +257,10 @@ class TunManager:
             except subprocess.TimeoutExpired:
                 self.process.kill()
             self.process = None
-            
-        subprocess.run(["netsh", "interface", "set", "interface", "LaptopProxyVPN", "disable"], capture_output=True)
+
+        # Linux: remove hbvpn0 (and its routes) through the root helper.
+        # Windows: disable the Wintun adapter.
+        self.backend.teardown()
         self.log("VPN Stopped.")
 
     def _read_tun2socks_output(self):
@@ -345,54 +336,18 @@ class TunManager:
                     self.process.kill()
                 self.process = None
 
-            self._clean_routes()
+            self.backend.clean_routes()
             if not self._monitoring_active:
                 return
-            t2s_exe = os.path.join(BIN_DIR, "tun2socks.exe")
-            cmd = [
-                t2s_exe,
-                "-device", "tun://LaptopProxyVPN",
-                "-proxy", f"socks5://{self.phone_ip}:{self.phone_port}",
-                "-loglevel", "warning"
-            ]
-            cflags = 0x08000000 if IS_WINDOWS else 0
-            self.process = subprocess.Popen(
-                cmd, cwd=BIN_DIR, creationflags=cflags,
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE
-            )
-            self._read_tun2socks_output()
+            # Linux recreates the TUN device here; Windows is a no-op.
+            self.backend.prepare()
+            self._launch(self.backend.tun2socks_path)
             self.log("Waiting for network adapter...")
-            for _ in range(15):
-                if self.process.poll() is not None:
-                    raise RuntimeError("tun2socks exited while restarting.")
-                result = subprocess.run(
-                    ["netsh", "interface", "ipv4", "show", "interfaces"],
-                    capture_output=True, text=True
-                )
-                if "LaptopProxyVPN" in result.stdout:
-                    break
-                time.sleep(1)
-            else:
+            if not self.backend.wait_for_adapter(self.process):
                 raise RuntimeError("VPN adapter did not reappear.")
 
-            subprocess.run(
-                ["netsh", "interface", "ip", "set", "address",
-                 "name=LaptopProxyVPN", "static", "10.0.0.2",
-                 "255.255.255.0", "10.0.0.1"], check=True, capture_output=True
-            )
-            subprocess.run(
-                ["netsh", "interface", "ip", "set", "dns",
-                 "name=LaptopProxyVPN", "static", "8.8.8.8"],
-                check=True, capture_output=True
-            )
-            subprocess.run(
-                ["route", "add", "0.0.0.0", "mask", "128.0.0.0",
-                 "10.0.0.1", "metric", "1"], check=True, capture_output=True
-            )
-            subprocess.run(
-                ["route", "add", "128.0.0.0", "mask", "128.0.0.0",
-                 "10.0.0.1", "metric", "1"], check=True, capture_output=True
-            )
+            self.backend.configure()
+            self.backend.add_routes()
             with socket.create_connection((self.phone_ip, self.phone_port), timeout=5):
                 pass
             self._connection_healthy = True
@@ -589,7 +544,7 @@ class App:
 
     def __init__(self, root):
         self.root = root
-        self.root.title("Hotspot Bypass | Windows")
+        self.root.title(f"Hotspot Bypass | {PLATFORM_NAME}")
         self.root.geometry(f"460x{min(770, max(620, root.winfo_screenheight() - 90))}")
         self.root.minsize(420, 590)
         self.root.configure(fg_color=self.BG)
@@ -615,12 +570,12 @@ class App:
             text_color=self.TEXT, anchor="w", height=28
         ).grid(row=0, column=0, sticky="w")
         ctk.CTkLabel(
-            header, text="WINDOWS CLIENT", font=("Segoe UI", 9, "bold"),
+            header, text=f"{PLATFORM_NAME.upper()} CLIENT", font=("Segoe UI", 9, "bold"),
             fg_color=("#E3E7F0", "#2A3B51"), text_color=self.MUTED,
             corner_radius=11, width=108, height=23
         ).grid(row=0, column=1, sticky="e")
         ctk.CTkLabel(
-            header, text="Android Phone   →   Windows VPN   →   Target Devices",
+            header, text=f"Android Phone   →   {PLATFORM_NAME} VPN   →   Target Devices",
             font=("Segoe UI", 11), text_color=self.MUTED, anchor="w", height=20
         ).grid(row=1, column=0, columnspan=2, sticky="w", pady=(2, 0))
 
@@ -732,7 +687,7 @@ class App:
             self.content, fg_color=self.CARD, corner_radius=13,
             border_width=1, border_color=self.BORDER
         )
-        if CONSOLE_SHARING_ENABLED:
+        if CONSOLE_SHARING_ENABLED and CONSOLE_SHARING_AVAILABLE:
             self.bridge_card.pack(fill="x", pady=(0, 12))
         self.bridge_card.grid_columnconfigure(0, weight=1)
         self.bridge_eyebrow = ctk.CTkLabel(
@@ -881,7 +836,7 @@ class App:
         ).pack(anchor="e", padx=16, pady=(6, 12))
 
         self._update_bridge_button()
-        if CONSOLE_SHARING_ENABLED:
+        if CONSOLE_SHARING_ENABLED and CONSOLE_SHARING_AVAILABLE:
             threading.Thread(target=self._load_hotspot_info, daemon=True).start()
 
     def _load_hotspot_info(self):
@@ -1269,17 +1224,36 @@ def main():
 
     root = ctk.CTk()
     app = App(root)
+    closing = False
 
     def on_closing():
+        nonlocal closing
+        if closing:
+            return
+        closing = True
         if app.tun_mgr or app.ics_mgr.needs_cleanup:
             print("Cleaning up before exit...")
             if not app._do_stop(is_closing=True):
+                closing = False
                 messagebox.showerror(
                     "Console sharing",
                     "Could not restore Windows sharing settings. Stop console sharing before closing."
                 )
                 return
         root.destroy()
+
+    if not IS_WINDOWS:
+        def handle_signal(_signum, _frame):
+            # Remove hbvpn0 (and the routes pointed at it) when the app is
+            # terminated with SIGTERM/SIGINT. Tk must be driven from the main
+            # thread, so schedule the normal close path.
+            try:
+                root.after(0, on_closing)
+            except Exception:
+                pass
+
+        signal.signal(signal.SIGTERM, handle_signal)
+        signal.signal(signal.SIGINT, handle_signal)
 
     root.protocol("WM_DELETE_WINDOW", on_closing)
     root.mainloop()

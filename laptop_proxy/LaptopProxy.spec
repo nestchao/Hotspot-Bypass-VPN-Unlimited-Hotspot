@@ -1,8 +1,19 @@
 # -*- mode: python ; coding: utf-8 -*-
+import os
+import sys
+
 from PyInstaller.utils.hooks import collect_data_files
+
+# The Windows release keeps its historical name; the Linux build script sets
+# HBV_APP_NAME so both can use this spec.
+APP_NAME = os.environ.get("HBV_APP_NAME", "Hotspot_Bypass_VPN_Windows")
 
 datas = []
 datas += collect_data_files('customtkinter')
+if sys.platform.startswith('linux'):
+    # LinuxNet calls the helper through pkexec; the build script also installs
+    # it next to the executable as hotspot-bypass-net.
+    datas.append(('linux_helper.py', '.'))
 
 block_cipher = None
 
@@ -28,7 +39,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='Hotspot_Bypass_VPN_Windows',
+    name=APP_NAME,
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -39,7 +50,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    uac_admin=True,
+    uac_admin=sys.platform == 'win32',
 )
 
 coll = COLLECT(
@@ -50,5 +61,5 @@ coll = COLLECT(
     strip=False,
     upx=False,
     upx_exclude=[],
-    name='Hotspot_Bypass_VPN_Windows',
+    name=APP_NAME,
 )
