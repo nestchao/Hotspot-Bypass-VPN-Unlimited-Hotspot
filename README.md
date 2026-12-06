@@ -110,6 +110,8 @@ SHA-256 hashes and the changelog are on the **[download page](https://nestchao.g
 > Windows Defender may flag the Windows client as `Trojan:Win32/Wacatac.H!ml`. This is a machine-learning false positive: the client downloads helper files and changes routes and DNS, which looks like VPN hijacking. Verify the SHA-256 hash or run it from source. See [issue #11](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues/11).
 >
 > The Linux client needs `iproute2` (included in a normal desktop install). The .deb installs a polkit policy, so the administrator password is remembered for a few minutes. The AppImage asks every time it changes the network configuration. Joining the phone's Wi-Fi Direct network depends on the Wi-Fi card and driver; if your adapter cannot join a `DIRECT-…` group, use the Android client instead.
+>
+> On Ubuntu 24.04 and newer the AppImage may need FUSE 2: install `libfuse2`, or run it with `--appimage-extract-and-run`.
 
 ## ❓ FAQ
 
