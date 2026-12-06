@@ -1,6 +1,7 @@
 name: Desktop release
 
-# Builds the Windows client (installer + portable zip) and runs its tests.
+# Builds the Windows client (installer + portable zip) and the Linux client
+# (AppImage + .deb on x64 and ARM64), and runs the test suite on each platform.
 #   - push to this branch: build and test only (nothing is published)
 #   - push of a tag like v6.0.1: also publish a GitHub release
 #
@@ -94,10 +95,57 @@ jobs:
             laptop_proxy/Output/HotspotBypassVPNSetup.exe
           if-no-files-found: error
 
+  build-linux:
+    name: Build Linux client (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-22.04
+          - arch: arm64
+            runner: ubuntu-22.04-arm
+    defaults:
+      run:
+        working-directory: laptop_proxy
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-venv python3-tk desktop-file-utils patchelf
+      - name: Create virtual environment
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/pip install -r requirements.txt
+      - name: Run tests
+        run: .venv/bin/python -m pytest -v
+      - name: Build AppImage and .deb
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '0.0.0-ci' }}
+          PYTHON: ${{ github.workspace }}/laptop_proxy/.venv/bin/python
+        run: bash packaging/linux/build_linux.sh
+      - name: Check the packages
+        run: |
+          ls -lh dist/*.AppImage dist/*.deb
+          desktop-file-validate packaging/linux/hotspot-bypass.desktop
+          test -n "$(find dist -name '*.AppImage' -size +5M)"
+          test -n "$(find dist -name '*.deb' -size +5M)"
+          dpkg-deb --info dist/*.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-packages-${{ matrix.arch }}
+          path: |
+            laptop_proxy/dist/*.AppImage
+            laptop_proxy/dist/*.deb
+          if-no-files-found: error
+
   publish:
     name: Publish GitHub release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build-windows
+    needs: [build-windows, build-linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -115,9 +163,11 @@ jobs:
           cp "$(find artifacts -name HotspotBypassVPNSetup.exe | head -n1)" release/HotspotBypassVPNSetup.exe
           cp "$(find artifacts -name Hotspot_Bypass_VPN_Windows_Portable.zip | head -n1)" release/Hotspot_Bypass_VPN_Windows.zip
           cp "$(find artifacts -name Hotspot_Bypass_VPN_Windows_ARM64_Portable.zip | head -n1)" release/Hotspot_Bypass_VPN_Windows_ARM64.zip
+          find artifacts -name 'Hotspot_Bypass_VPN_Linux-*.AppImage' -exec cp {} release/ \;
+          find artifacts -name 'Hotspot_Bypass_VPN_Linux_*.deb' -exec cp {} release/ \;
           gh release download "$APK_FROM_TAG" --repo "$GITHUB_REPOSITORY" --pattern Hotspot-Bypass-VPN.apk --dir release
           echo "$APK_SHA256  release/Hotspot-Bypass-VPN.apk" | sha256sum --check
-          (cd release && sha256sum Hotspot-Bypass-VPN.apk HotspotBypassVPNSetup.exe Hotspot_Bypass_VPN_Windows.zip Hotspot_Bypass_VPN_Windows_ARM64.zip > SHA256SUMS.txt)
+          (cd release && sha256sum Hotspot-Bypass-VPN.apk HotspotBypassVPNSetup.exe Hotspot_Bypass_VPN_Windows.zip Hotspot_Bypass_VPN_Windows_ARM64.zip Hotspot_Bypass_VPN_Linux-*.AppImage Hotspot_Bypass_VPN_Linux_*.deb > SHA256SUMS.txt)
           cat release/SHA256SUMS.txt
       - name: Write release notes
         run: |
@@ -127,16 +177,20 @@ jobs:
           cat > notes.md <<NOTES
           # Hotspot Bypass VPN ${tag}
 
-          Update for the **Windows client**. Nothing else changed since ${APK_FROM_TAG}.
+          Update for the **desktop client**. Nothing else changed since ${APK_FROM_TAG}.
 
-          ## Fixed: Windows on ARM64 (#23)
+          ## New: Linux client
 
-          - New **ARM64 build** (\`Hotspot_Bypass_VPN_Windows_ARM64.zip\`) for Windows 11 on ARM, such as Snapdragon X laptops.
-          - The client now detects the real processor architecture, so it downloads the ARM64 \`tun2socks\` and \`wintun.dll\` even when the x64 build runs under emulation. Wrong-architecture files saved by an earlier version are replaced automatically.
+          - **AppImage** for x86_64 and aarch64 — download, \`chmod +x\`, run. No install step.
+          - **.deb** for Debian/Ubuntu amd64 and arm64. It installs a menu entry and a polkit policy, so the administrator password is remembered for a few minutes.
+          - The Linux client uses the same tun2socks core: all traffic and DNS go through the phone. It needs \`iproute2\`, \`python3\` and \`pkexec\`; the GUI itself is bundled. Builds target glibc 2.35 (Ubuntu 22.04 / Debian 12 or newer).
+          - Joining the phone's Wi-Fi Direct network depends on the Wi-Fi card and driver. If the adapter cannot join a \`DIRECT-…\` group, use the Android client instead.
 
-          ## Changed
+          ## Windows client
 
-          - The "Share with consoles & devices" card is temporarily disabled in the Windows client.
+          - ARM64 build (\`Hotspot_Bypass_VPN_Windows_ARM64.zip\`) for Windows 11 on ARM, such as Snapdragon X laptops.
+          - Architecture detection also works when the x64 build runs under emulation.
+          - The "Share with consoles & devices" card remains disabled.
 
           ## Android app
 
@@ -150,8 +204,12 @@ jobs:
           | \`HotspotBypassVPNSetup.exe\` | Windows 10/11 (installer) | \`$(sha_of HotspotBypassVPNSetup.exe)\` |
           | \`Hotspot_Bypass_VPN_Windows.zip\` | Windows 10/11 x64 (portable) | \`$(sha_of Hotspot_Bypass_VPN_Windows.zip)\` |
           | \`Hotspot_Bypass_VPN_Windows_ARM64.zip\` | Windows 11 on ARM64 (portable) | \`$(sha_of Hotspot_Bypass_VPN_Windows_ARM64.zip)\` |
+          | \`Hotspot_Bypass_VPN_Linux-x86_64.AppImage\` | Linux x86_64 (portable) | \`$(sha_of Hotspot_Bypass_VPN_Linux-x86_64.AppImage)\` |
+          | \`Hotspot_Bypass_VPN_Linux-aarch64.AppImage\` | Linux ARM64 (portable) | \`$(sha_of Hotspot_Bypass_VPN_Linux-aarch64.AppImage)\` |
+          | \`Hotspot_Bypass_VPN_Linux_amd64.deb\` | Debian/Ubuntu x86_64 | \`$(sha_of Hotspot_Bypass_VPN_Linux_amd64.deb)\` |
+          | \`Hotspot_Bypass_VPN_Linux_arm64.deb\` | Debian/Ubuntu ARM64 | \`$(sha_of Hotspot_Bypass_VPN_Linux_arm64.deb)\` |
 
-          The portable ZIP must be **fully extracted** before running. The Windows files are unsigned, so SmartScreen or Windows Defender may warn on first run; see the antivirus note in the ${APK_FROM_TAG} release notes (#11).
+          The portable ZIP must be **fully extracted** before running. The Windows files are unsigned, so SmartScreen or Windows Defender may warn on first run; see the antivirus note in the ${APK_FROM_TAG} release notes (#11). Linux packages are unsigned too: make the AppImage executable before running (\`chmod +x\`).
 
           **License:** MIT
           NOTES

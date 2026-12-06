@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Hotspot Bypass VPN
+Comment=Route this PC's traffic through an Android phone's SOCKS5 proxy
+Exec=hotspot-bypass
+Icon=hotspot-bypass
+Terminal=false
+Categories=Network;
+Keywords=vpn;proxy;hotspot;tethering;
+StartupNotify=true
