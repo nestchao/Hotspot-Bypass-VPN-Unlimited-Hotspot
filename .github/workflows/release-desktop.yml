@@ -20,7 +20,7 @@ permissions:
 
 env:
   # The Android APK carried over from the previous release, and its SHA-256.
-  APK_FROM_TAG: v6.0.0
+  APK_FROM_TAG: v6.0.2
   APK_SHA256: 8e9c1c9123e7f35cfe85c4cf4c2283c56a75c19f9fd89fd0c01f111569b63571
 
 jobs:
@@ -207,20 +207,19 @@ jobs:
           cat > notes.md <<NOTES
           # Hotspot Bypass VPN ${tag}
 
-          Update for the **desktop client**. Nothing else changed since ${APK_FROM_TAG}.
+          The desktop client now runs on **Linux** alongside Windows. The Android app is unchanged.
 
           ## New: Linux client
 
           - **AppImage** for x86_64 and aarch64 — download, \`chmod +x\`, run. No install step.
           - **.deb** for Debian/Ubuntu amd64 and arm64. It installs a menu entry and a polkit policy, so the administrator password is remembered for a few minutes.
-          - The Linux client uses the same tun2socks core: all traffic and DNS go through the phone. It needs \`iproute2\`, \`python3\` and \`pkexec\`; the GUI itself is bundled. Builds target glibc 2.35 (Ubuntu 22.04 / Debian 12 or newer).
+          - The Linux client uses the same tun2socks core as Windows: all traffic and DNS go through the phone. It needs \`iproute2\`, \`python3\` and \`pkexec\`; the GUI itself is bundled. Builds target glibc 2.35 (Ubuntu 22.04 / Debian 12 or newer).
+          - Network setup goes through a small root helper, so the GUI itself never runs as root.
           - Joining the phone's Wi-Fi Direct network depends on the Wi-Fi card and driver. If the adapter cannot join a \`DIRECT-…\` group, use the Android client instead.
 
           ## Windows client
 
-          - ARM64 build (\`Hotspot_Bypass_VPN_Windows_ARM64.zip\`) for Windows 11 on ARM, such as Snapdragon X laptops.
-          - Architecture detection also works when the x64 build runs under emulation.
-          - The "Share with consoles & devices" card remains disabled.
+          Unchanged since v6.0.2. Windows 11 on ARM is still covered by \`Hotspot_Bypass_VPN_Windows_ARM64.zip\`.
 
           ## Android app
 
