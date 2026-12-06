@@ -35,8 +35,7 @@ def test_tun2socks_urls_follow_the_architecture():
 def test_interface_commands_create_the_documented_device():
     assert linux_helper.interface_commands(1000) == [
         ["ip", "link", "delete", "hbvpn0"],
-        ["ip", "tuntap", "add", "dev", "hbvpn0", "mode", "tun",
-         "user", "1000", "persist"],
+        ["ip", "tuntap", "add", "dev", "hbvpn0", "mode", "tun", "user", "1000"],
         ["ip", "addr", "add", "10.0.0.2/24", "dev", "hbvpn0"],
         ["ip", "link", "set", "hbvpn0", "up"],
         ["ip", "route", "replace", "0.0.0.0/1", "dev", "hbvpn0", "metric", "1"],

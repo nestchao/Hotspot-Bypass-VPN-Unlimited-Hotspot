@@ -65,8 +65,9 @@ def interface_commands(uid):
     return [
         # Remove leftovers from a previous run; missing device is fine.
         ["ip", "link", "delete", DEVICE],
-        ["ip", "tuntap", "add", "dev", DEVICE, "mode", "tun",
-         "user", uid, "persist"],
+        # ip tuntap creates a persistent device: it survives this helper
+        # exiting, which is required because tun2socks opens it afterwards.
+        ["ip", "tuntap", "add", "dev", DEVICE, "mode", "tun", "user", uid],
         ["ip", "addr", "add", ADDRESS, "dev", DEVICE],
         ["ip", "link", "set", DEVICE, "up"],
         ["ip", "route", "replace", ROUTES[0], "dev", DEVICE, "metric", "1"],
