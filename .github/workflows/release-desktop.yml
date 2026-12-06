@@ -127,15 +127,16 @@ jobs:
           cat > notes.md <<NOTES
           # Hotspot Bypass VPN ${tag}
 
-          Hotfix for the **Windows client**. Nothing else changed since ${APK_FROM_TAG}.
+          Update for the **Windows client**. Nothing else changed since ${APK_FROM_TAG}.
 
-          ## Fixed: "Download failed: Tunnel connection failed: 502 Bad Gateway" (#21)
+          ## Fixed: Windows on ARM64 (#23)
 
-          On the first connect, the Windows client downloads \`tun2socks.exe\` and \`wintun.dll\` through the phone. It waited only 5 seconds for the phone to reach GitHub over mobile data, although the phone itself allows 15 seconds. On a slow connection the client gave up first, and every cause of failure showed the same vague 502 error.
+          - New **ARM64 build** (\`Hotspot_Bypass_VPN_Windows_ARM64.zip\`) for Windows 11 on ARM, such as Snapdragon X laptops.
+          - The client now detects the real processor architecture, so it downloads the ARM64 \`tun2socks\` and \`wintun.dll\` even when the x64 build runs under emulation. Wrong-architecture files saved by an earlier version are replaced automatically.
 
-          - The client now waits up to 20 seconds for the phone.
-          - Errors now say what is wrong, for example *the phone could not connect to the host (does it have mobile data?)* or *Cannot reach the phone at 192.168.49.1:8080*.
-          - Connecting first checks that the phone is reachable, and tells you to join the phone's Wi-Fi Direct network and start Share if it is not, instead of changing routes and downloading first.
+          ## Changed
+
+          - The "Share with consoles & devices" card is temporarily disabled in the Windows client.
 
           ## Android app
 
