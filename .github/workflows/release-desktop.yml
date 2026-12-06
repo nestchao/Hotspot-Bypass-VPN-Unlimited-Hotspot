@@ -122,6 +122,36 @@ jobs:
           .venv/bin/pip install -r requirements.txt
       - name: Run tests
         run: .venv/bin/python -m pytest -v
+      - name: Smoke-test the network helper in a namespace
+        run: |
+          # Run the real helper as root in a private network namespace, so a
+          # bad ip/resolvectl invocation fails CI without touching the runner.
+          if [ ! -e /dev/net/tun ]; then
+            echo "skipping: /dev/net/tun is not available"
+            exit 0
+          fi
+          if ! sudo unshare -n true; then
+            echo "skipping: unshare -n is not available"
+            exit 0
+          fi
+          sudo unshare -n -- env RUNNER_UID="$(id -u)" bash -c '
+            set -e
+            STUB=$(mktemp -d)
+            trap "rm -rf $STUB" EXIT
+            # Expose only the commands the helper may use; hiding resolvectl
+            # keeps the host resolver untouched from inside the namespace.
+            ln -s "$(command -v ip)" "$STUB/ip"
+            ln -s "$(command -v python3)" "$STUB/python3"
+            PATH="$STUB" python3 linux_helper.py up "$RUNNER_UID"
+            ip -brief link show hbvpn0
+            ip route show | grep -q "0.0.0.0/1 dev hbvpn0"
+            ip route show | grep -q "128.0.0.0/1 dev hbvpn0"
+            PATH="$STUB" python3 linux_helper.py down
+            if ip link show hbvpn0 >/dev/null 2>&1; then
+              echo "hbvpn0 still exists after down"
+              exit 1
+            fi
+          '
       - name: Build AppImage and .deb
         env:
           VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '0.0.0-ci' }}
