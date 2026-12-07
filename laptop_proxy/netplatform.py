@@ -196,9 +196,14 @@ class WindowsNet(NetBackend):
                 return False
             result = subprocess.run(
                 ["netsh", "interface", "ipv4", "show", "interfaces"],
-                capture_output=True, text=True,
+                capture_output=True,
             )
-            if self.device in result.stdout:
+            # Read raw bytes: netsh prints in the OEM code page, and with
+            # text=True a locale mismatch kills subprocess's reader thread
+            # and leaves stdout as None ("argument of type 'NoneType' is
+            # not iterable").
+            output = (result.stdout or b"").decode("utf-8", errors="replace")
+            if self.device in output:
                 return True
             time.sleep(1)
         return False
