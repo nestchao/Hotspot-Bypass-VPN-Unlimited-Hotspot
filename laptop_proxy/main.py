@@ -171,6 +171,15 @@ class TunManager:
             self.backend.ensure_dependencies(arch, self._download)
         except Exception as e:
             self.log(f"Download failed: {e}")
+            self.log("The download goes through the phone's proxy, so the phone "
+                     "needs working internet (mobile data or Wi-Fi). Check that "
+                     "the phone's proxy is running and online, then retry.")
+            try:
+                needed = ", ".join(
+                    f"{d.name} ({d.url})" for d in self.backend.dependencies(arch))
+                self.log(f"Or download these manually into {self.backend.bin_dir}: {needed}")
+            except Exception:
+                pass
             raise e
         finally:
             urllib.request.install_opener(urllib.request.build_opener())
