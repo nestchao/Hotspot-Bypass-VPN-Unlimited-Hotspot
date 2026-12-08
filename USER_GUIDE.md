@@ -10,13 +10,13 @@ Use this mode for web browsing, Netflix, and basic apps.
 1.  **On your Android Phone:**
     *   Open the **Hotspot Bypass VPN** app.
     *   Ensure your phone is connected to cellular data.
-    *   Turn on your phone's **Mobile Hotspot**.
-    *   Click **"Start Proxy"** in the app. Note the **IP** (usually `192.168.49.1`) and **Port** (usually `8080`).
+    *   Start hosting in the app (**"Start Proxy"**) and keep the app open. The Wi-Fi name and password appear in the app's green details card.
+    *   You do **not** need to enter a SOCKS5 port on the phone. The Android "client" screen with a Port field is only for routing a second phone through this one.
 
 2.  **On your Windows Laptop:**
-    *   Connect to your phone's Hotspot Wi-Fi.
+    *   Join the Wi-Fi network shown in the app.
     *   Open `LaptopProxy.exe` (or run `main.py`).
-    *   Enter the **Phone IP** and **Port** from Step 1.
+    *   The **Phone IP** (`192.168.49.1`) and **Port** (`8080`) are already filled in. Only change them if the app's details card shows different values.
     *   Click **START**.
     *   *The app will automatically set your Windows System Proxy.*
 

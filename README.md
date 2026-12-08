@@ -87,8 +87,8 @@ Install the APK, open **Share (Host)**, pick **5 GHz** for gaming, and tap **STA
 | Device | What to do |
 |---|---|
 | 📱 **Android phone** | Join the Wi-Fi above, open **Connect (Client)**, enter `192.168.49.1` and `8080`, then tap **START VPN**. |
-| 💻 **Windows laptop** | Join the Wi-Fi, open the Windows client, enter the phone IP and SOCKS5 port, then click **Connect VPN**. |
-| 🐧 **Linux laptop** | Join the Wi-Fi, open the Linux client, enter the phone IP and SOCKS5 port, then click **Connect VPN**. Enter your password when the administrator prompt appears. |
+| 💻 **Windows laptop** | Join the Wi-Fi, open the Windows client (the IP `192.168.49.1` and port `8080` are already filled in, so just check them), then click **Connect VPN**. |
+| 🐧 **Linux laptop** | Join the Wi-Fi, open the Linux client (the IP and port are already filled in, so just check them), then click **Connect VPN**. Enter your password when the administrator prompt appears. |
 | 🎮 **Console or TV** | Connect the laptop first. Under **Share with consoles & devices**, pick Wi-Fi Hotspot or Ethernet Cable, then click **Start Sharing Network**. On the console, leave IP and DNS automatic and the proxy off. |
 
 ## ⬇️ Download
