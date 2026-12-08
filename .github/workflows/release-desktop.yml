@@ -207,19 +207,19 @@ jobs:
           cat > notes.md <<NOTES
           # Hotspot Bypass VPN ${tag}
 
-          The desktop client now runs on **Linux** alongside Windows. The Android app is unchanged.
+          Bug-fix update for the **Windows client**. The Android app and the Linux client are unchanged.
 
-          ## New: Linux client
+          ## Fixed: "VPN start error: argument of type 'NoneType' is not iterable" (#25)
 
-          - **AppImage** for x86_64 and aarch64 — download, \`chmod +x\`, run. No install step.
-          - **.deb** for Debian/Ubuntu amd64 and arm64. It installs a menu entry and a polkit policy, so the administrator password is remembered for a few minutes.
-          - The Linux client uses the same tun2socks core as Windows: all traffic and DNS go through the phone. It needs \`iproute2\`, \`python3\` and \`pkexec\`; the GUI itself is bundled. Builds target glibc 2.35 (Ubuntu 22.04 / Debian 12 or newer).
-          - Network setup goes through a small root helper, so the GUI itself never runs as root.
-          - Joining the phone's Wi-Fi Direct network depends on the Wi-Fi card and driver. If the adapter cannot join a \`DIRECT-…\` group, use the Android client instead.
+          On Windows systems whose language uses a non-UTF-8 console code page (for example Turkish), the client crashed while waiting for the virtual network adapter, even though the adapter had been created. It now reads the \`netsh\` output safely.
 
-          ## Windows client
+          ## Improved: first-run download errors (#21)
 
-          Unchanged since v6.0.2. Windows 11 on ARM is still covered by \`Hotspot_Bypass_VPN_Windows_ARM64.zip\`.
+          If downloading \`tun2socks.exe\` and \`wintun.dll\` through the phone fails, the log now explains that the phone needs working internet, and lists the files and the folder for a manual download.
+
+          ## Docs
+
+          The guides no longer tell you to enter a port on the phone. The Windows and Linux clients already have the phone IP (\`192.168.49.1\`) and port (\`8080\`) filled in.
 
           ## Android app
 

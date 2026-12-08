@@ -182,6 +182,7 @@ const zh: Dict = {
     ] },
     build: { title: '从源码构建', android: 'Android App', windows: 'Windows 客户端', linux: 'Linux 客户端', exe: '用 <code>build_exe.bat</code> 打包独立程序。', linuxNote: '用 <code>packaging/linux/build_linux.sh</code> 构建 AppImage 和 .deb。' },
     changelog: { title: '更新日志', entries: [
+      { v: '6.1.1', date: '2026 年 12 月', items: ['修复：在土耳其语等非 UTF-8 系统语言下，Windows 启动报错 “argument of type NoneType is not iterable”', '改进：首次下载失败时给出更清晰的提示和手动下载清单', '文档：笔记本客户端已预填手机 IP 和端口', 'Android 和 Linux 版本未改动'] },
       { v: '6.1.0', date: '2026 年 12 月', items: ['新增：Linux 客户端 — 提供 x86_64 和 ARM64 的 AppImage 与 .deb', 'Linux：通过 tun2socks 让所有流量和 DNS 走手机', 'Linux：网络配置使用 polkit 授权的小型助手，主程序不以 root 运行', 'Windows 和 Android 版本未改动'] },
       { v: '6.0.2', date: '2026 年 12 月', items: ['新增：适用于骁龙 X 等设备的 Windows ARM64 便携版', '修复：x64 版本在模拟环境下运行时也会下载 ARM64 的 tun2socks 和 wintun', '调整：Windows 客户端的游戏主机共享卡片暂时停用'] },
       { v: '6.0.1', date: '2026 年 11 月', items: ['修复：移动网络较慢时首次连接出现 502 错误', '改进：更清晰的连接错误提示，并在修改路由前检查手机是否可达'] },
