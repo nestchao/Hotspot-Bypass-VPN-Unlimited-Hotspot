@@ -180,6 +180,7 @@ const en = {
     ] },
     build: { title: 'Build from source', android: 'Android app', windows: 'Windows client', linux: 'Linux client', exe: 'Build the standalone package with <code>build_exe.bat</code>.', linuxNote: 'Build the AppImage and .deb with <code>packaging/linux/build_linux.sh</code>.' },
     changelog: { title: 'Changelog', entries: [
+      { v: '6.1.1', date: 'December 2026', items: ['Fixed: Windows start error "argument of type NoneType is not iterable" on non-UTF-8 languages such as Turkish', 'Improved: clearer message and manual download list when the first-run download fails', 'Docs: the laptop clients already have the phone IP and port filled in', 'Android and Linux are unchanged'] },
       { v: '6.1.0', date: 'December 2026', items: ['Added: Linux client — AppImage and .deb for x86_64 and ARM64', 'Linux: all traffic and DNS go through the phone via tun2socks', 'Linux: network setup uses a polkit-authorized helper, so the app never runs as root', 'Windows and Android are unchanged'] },
       { v: '6.0.2', date: 'December 2026', items: ['Added: Windows ARM64 portable build for Snapdragon X and similar laptops', 'Fixed: the ARM64 tun2socks and wintun files are downloaded even when the x64 build runs under emulation', 'Changed: the console sharing card is temporarily disabled in the Windows client'] },
       { v: '6.0.1', date: 'November 2026', items: ['Fixed: first connect failed with a 502 error on slow mobile connections', 'Improved: clearer connection errors and a reachability check before changing routes'] },
