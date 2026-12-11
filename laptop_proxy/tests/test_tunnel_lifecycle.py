@@ -63,3 +63,21 @@ def test_tunnel_loss_callback_stops_active_console_sharing():
     app._on_tunnel_lost()
     assert app.ics_mgr.stopped
     assert "VPN lost" in app.bridge_status.value
+
+
+def test_monitors_from_before_a_restart_exit_instead_of_piling_up(monkeypatch):
+    tunnel = main.TunManager("192.168.49.1", 8080, 8081, lambda message: None)
+    tunnel._monitoring_active = True
+    tunnel._monitor_generation = 2
+    probes = []
+
+    monkeypatch.setattr(main.time, "sleep", lambda _duration: None)
+    monkeypatch.setattr(main.socket, "create_connection",
+                        lambda *args, **kwargs: probes.append(args))
+
+    # A health monitor started before the latest restart stops without probing.
+    tunnel._monitor_health(generation=1)
+    tunnel._monitor_process(generation=1)
+    assert probes == []
+    assert tunnel._monitor_is_current(2)
+    assert not tunnel._monitor_is_current(1)

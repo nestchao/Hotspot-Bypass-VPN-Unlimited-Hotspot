@@ -143,6 +143,9 @@ class TunManager:
         self._monitoring_active = False
         self._connection_healthy = False
         self._restarting = False
+        # Bumped each time monitors start, so monitors from before a restart exit
+        # instead of piling up next to the new ones.
+        self._monitor_generation = 0
         self.backend = create_backend(log_fn, BIN_DIR)
 
     def _download(self, url):
@@ -240,8 +243,18 @@ class TunManager:
         # Start health monitors
         self._monitoring_active = True
         self._connection_healthy = True
-        threading.Thread(target=self._monitor_process, daemon=True).start()
-        threading.Thread(target=self._monitor_health, daemon=True).start()
+        self._start_monitors()
+
+    def _start_monitors(self):
+        self._monitor_generation += 1
+        generation = self._monitor_generation
+        threading.Thread(target=self._monitor_process, args=(generation,), daemon=True).start()
+        threading.Thread(target=self._monitor_health, args=(generation,), daemon=True).start()
+
+    def _monitor_is_current(self, generation):
+        """True while monitoring is on and no restart has started newer monitors."""
+        return self._monitoring_active and (
+            generation is None or generation == self._monitor_generation)
 
     def is_healthy(self):
         return bool(self._monitoring_active and self._connection_healthy and
@@ -290,10 +303,10 @@ class TunManager:
         if self.process and self.process.stderr:
             threading.Thread(target=_reader, args=(self.process.stderr, 'err'), daemon=True).start()
 
-    def _monitor_process(self):
-        while self._monitoring_active:
+    def _monitor_process(self, generation=None):
+        while self._monitor_is_current(generation):
             time.sleep(5)
-            if not self._monitoring_active:
+            if not self._monitor_is_current(generation):
                 break
             if self.process:
                 exit_code = self.process.poll()
@@ -302,11 +315,11 @@ class TunManager:
                     self._restart_tun2socks()
                     return
 
-    def _monitor_health(self):
+    def _monitor_health(self, generation=None):
         fail_count = 0
-        while self._monitoring_active:
+        while self._monitor_is_current(generation):
             time.sleep(15)
-            if not self._monitoring_active:
+            if not self._monitor_is_current(generation):
                 break
             try:
                 with socket.create_connection((self.phone_ip, self.phone_port), timeout=5):
@@ -361,8 +374,7 @@ class TunManager:
                 pass
             self._connection_healthy = True
             self.log("Tunnel restarted successfully")
-            threading.Thread(target=self._monitor_process, daemon=True).start()
-            threading.Thread(target=self._monitor_health, daemon=True).start()
+            self._start_monitors()
         except Exception as error:
             self._monitoring_active = False
             self._connection_healthy = False
@@ -1177,11 +1189,17 @@ class App:
             self.root.after(0, show_error)
 
     def _health_status_updater(self):
+        last_healthy = None
         while self.tun_mgr and self.tun_mgr._monitoring_active:
             time.sleep(2)
             if not self.tun_mgr or not self.tun_mgr._monitoring_active:
                 break
-            if self.tun_mgr.is_healthy():
+            healthy = self.tun_mgr.is_healthy()
+            # Redraw only when the state changes, not every 2 seconds.
+            if healthy == last_healthy:
+                continue
+            last_healthy = healthy
+            if healthy:
                 self.root.after(0, lambda: self._set_status("Status: Connected", "connected"))
             else:
                 self.root.after(0, lambda: self._set_status("Status: Reconnecting...", "stopping"))
