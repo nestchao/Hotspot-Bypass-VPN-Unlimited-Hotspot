@@ -27,9 +27,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      # The runner image already has the Android SDK; this accepts its licences
-      # and puts sdkmanager on PATH.
-      - uses: android-actions/setup-android@v3
+      # The ubuntu-latest image already has the Android SDK (ANDROID_HOME is
+      # set), and the Android Gradle plugin uses it directly.
       - uses: gradle/actions/setup-gradle@v4
       - name: Run unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
