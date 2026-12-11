@@ -1,9 +1,7 @@
 package com.example.hotspot_bypass_vpn
 
-import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -17,7 +15,6 @@ import kotlin.concurrent.thread
 class MyVpnServiceTun2Socks : VpnService() {
 
     private var vpnInterface: ParcelFileDescriptor? = null
-    private var isRunning = false
     private var proxyIp = ""
     private var proxyPort = 0
     private var wakeLock: PowerManager.WakeLock? = null
@@ -89,21 +86,7 @@ class MyVpnServiceTun2Socks : VpnService() {
         return START_STICKY
     }
 
-    private fun resetConnections() {
-        try {
-            Engine.stop()
-            Thread.sleep(500)
-            vpnInterface?.close()
-            vpnInterface = null
-            DebugUtils.log("✓ Connections reset")
-        } catch (e: Exception) {
-            DebugUtils.error("Error resetting connections", e)
-        }
-    }
-
     private fun shutdownService() {
-        isRunning = false
-
         // 1. Close the interface first to drop the system VPN route
         try {
             vpnInterface?.close()
@@ -127,8 +110,6 @@ class MyVpnServiceTun2Socks : VpnService() {
             vpnInterface?.close()
             vpnInterface = null
             Thread.sleep(500)
-
-            DebugUtils.log("Setting up fresh VPN interface...")
 
             DebugUtils.log("Setting up VPN interface...")
 
@@ -155,13 +136,9 @@ class MyVpnServiceTun2Socks : VpnService() {
             val fd = vpnInterface!!.fd
             DebugUtils.log("VPN interface established with fd: $fd")
 
-            isRunning = true
             updateNotification("VPN Active - Routing through tun2socks")
 
-            // Start tun2socks in a separate thread
-            thread(name = "tun2socks-engine", isDaemon = false) {
-                runTun2Socks(fd)
-            }
+            startTun2Socks(fd)
 
         } catch (e: Exception) {
             DebugUtils.error("Failed to start VPN", e)
@@ -170,7 +147,9 @@ class MyVpnServiceTun2Socks : VpnService() {
         }
     }
 
-    private fun runTun2Socks(fd: Int) {
+    // Runs on the proxy-check thread. Nothing has to wait here after Engine.start(): the old
+    // version kept an extra thread waking every 500 ms for as long as the VPN was up.
+    private fun startTun2Socks(fd: Int) {
         try {
             val socksProxy = "socks5://$proxyIp:$proxyPort"
 
@@ -196,17 +175,9 @@ class MyVpnServiceTun2Socks : VpnService() {
 
             DebugUtils.log("✓ tun2socks started successfully!")
             updateNotification("✓ VPN Active - Connected to $proxyIp:$proxyPort")
-
-            // Keep the thread alive while VPN is running
-            while (isRunning) {
-                Thread.sleep(500)
-            }
-
         } catch (e: Exception) {
             DebugUtils.error("tun2socks error", e)
             updateNotification("Error: ${e.message}")
-        } finally {
-            DebugUtils.log("tun2socks engine stopped")
         }
     }
 
@@ -255,66 +226,7 @@ class MyVpnServiceTun2Socks : VpnService() {
             putExtra("PROXY_IP", savedIp)
             putExtra("PROXY_PORT", savedPort)
         }
-
-        val pendingIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            PendingIntent.getForegroundService(
-                applicationContext, 2, restartIntent,
-                PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
-            )
-        } else {
-            PendingIntent.getService(
-                applicationContext, 2, restartIntent,
-                PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
-            )
-        }
-
-        val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val triggerTime = SystemClock.elapsedRealtime() + 1000L
-
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                if (alarmManager.canScheduleExactAlarms()) {
-                    alarmManager.setExactAndAllowWhileIdle(
-                        AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                        triggerTime,
-                        pendingIntent
-                    )
-                } else {
-                    alarmManager.setAndAllowWhileIdle(
-                        AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                        triggerTime,
-                        pendingIntent
-                    )
-                }
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setExactAndAllowWhileIdle(
-                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                    triggerTime,
-                    pendingIntent
-                )
-            } else {
-                alarmManager.set(
-                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                    triggerTime,
-                    pendingIntent
-                )
-            }
-        } catch (e: SecurityException) {
-            DebugUtils.error("Exact alarm permission missing in VPN service, using inexact fallback", e)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setAndAllowWhileIdle(
-                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                    triggerTime,
-                    pendingIntent
-                )
-            } else {
-                alarmManager.set(
-                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                    triggerTime,
-                    pendingIntent
-                )
-            }
-        }
+        scheduleServiceRestart(this, restartIntent, requestCode = 2, logTag = "VPN_DEBUG")
 
         super.onTaskRemoved(rootIntent)
     }

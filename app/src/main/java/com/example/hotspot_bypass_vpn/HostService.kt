@@ -11,9 +11,6 @@ import android.net.wifi.p2p.WifiP2pManager
 import android.os.*
 import androidx.core.app.NotificationCompat
 import android.util.Log
-import android.os.SystemClock
-import android.app.AlarmManager
-import android.app.PendingIntent
 
 class HostService : Service() {
 
@@ -153,68 +150,7 @@ class HostService : Service() {
         val restartIntent = Intent(applicationContext, HostService::class.java).apply {
             putExtra("WIFI_BAND", savedBand)
         }
-
-        val pendingIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            PendingIntent.getForegroundService(
-                applicationContext, 1, restartIntent,
-                PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
-            )
-        } else {
-            PendingIntent.getService(
-                applicationContext, 1, restartIntent,
-                PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
-            )
-        }
-
-        val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val triggerTime = SystemClock.elapsedRealtime() + 1000L
-
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                if (alarmManager.canScheduleExactAlarms()) {
-                    alarmManager.setExactAndAllowWhileIdle(
-                        AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                        triggerTime,
-                        pendingIntent
-                    )
-                } else {
-                    // Fallback to inexact alarm if permission is denied
-                    alarmManager.setAndAllowWhileIdle(
-                        AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                        triggerTime,
-                        pendingIntent
-                    )
-                }
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setExactAndAllowWhileIdle(
-                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                    triggerTime,
-                    pendingIntent
-                )
-            } else {
-                alarmManager.set(
-                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                    triggerTime,
-                    pendingIntent
-                )
-            }
-        } catch (e: SecurityException) {
-            Log.e("HostService", "Exact alarm permission missing, using inexact fallback", e)
-            // Safety fallback for unexpected cases
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setAndAllowWhileIdle(
-                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                    triggerTime,
-                    pendingIntent
-                )
-            } else {
-                alarmManager.set(
-                    AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                    triggerTime,
-                    pendingIntent
-                )
-            }
-        }
+        scheduleServiceRestart(this, restartIntent, requestCode = 1, logTag = "HostService")
 
         super.onTaskRemoved(rootIntent)
     }
@@ -244,18 +180,28 @@ class HostService : Service() {
     }
 
     private fun acquireLocks() {
-        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BypassVPN::HostWakeLock")
-        wakeLock?.acquire()
+        // onStartCommand runs again on every restart request. Reuse the locks we already hold
+        // instead of creating new ones, which left the old wake lock held forever.
+        if (wakeLock?.isHeld != true) {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BypassVPN::HostWakeLock").apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        }
 
-        val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-        wifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "BypassVPN::WifiLock")
-        wifiLock?.acquire()
+        if (wifiLock?.isHeld != true) {
+            val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+            wifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "BypassVPN::WifiLock").apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        }
     }
 
     private fun stopGroupAndService() {
         p2pManager.removeGroup(p2pChannel, null)
-        proxyServer?.stop()
+        stopProxyServer()
         stopForeground(true)
         stopSelf()
     }
@@ -265,8 +211,16 @@ class HostService : Service() {
         prefs.edit().putBoolean("host_is_running_flag", false).apply()
         wakeLock?.let { if (it.isHeld) it.release() }
         wifiLock?.let { if (it.isHeld) it.release() }
+        // The system can destroy the service without a STOP intent. Shut the proxy down here too,
+        // so its threads and sockets do not outlive the service. stop() is safe to call twice.
+        stopProxyServer()
         isServiceRunning = false
         super.onDestroy()
+    }
+
+    private fun stopProxyServer() {
+        proxyServer?.stop()
+        proxyServer = null
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
