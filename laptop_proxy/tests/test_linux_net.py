@@ -85,7 +85,9 @@ def test_helper_refuses_to_act_for_a_different_uid():
     linux_helper.validate_invoker(1000, None)
 
 
-def test_dependencies_are_extracted_and_the_arch_is_remembered(tmp_path):
+def test_dependencies_are_extracted_and_the_arch_is_remembered(tmp_path, monkeypatch):
+    # The fake zips below cannot match the pinned release checksums.
+    monkeypatch.setattr(netplatform, "TUN2SOCKS_SHA256", {})
     backend = netplatform.LinuxNet(lambda _message: None, str(tmp_path))
     downloads = []
 
@@ -112,7 +114,8 @@ def test_dependencies_are_extracted_and_the_arch_is_remembered(tmp_path):
     assert len(downloads) == 1
 
 
-def test_switching_arch_replaces_cached_binaries(tmp_path):
+def test_switching_arch_replaces_cached_binaries(tmp_path, monkeypatch):
+    monkeypatch.setattr(netplatform, "TUN2SOCKS_SHA256", {})
     backend = netplatform.LinuxNet(lambda _message: None, str(tmp_path))
     (tmp_path / "tun2socks").write_bytes(b"old")
     (tmp_path / "arch.txt").write_text("amd64")
@@ -154,3 +157,27 @@ def test_helper_outside_an_appimage_is_used_in_place(monkeypatch, tmp_path):
     monkeypatch.delenv("APPIMAGE", raising=False)
 
     assert backend._stage_for_elevation(str(source)) == (str(source), None)
+
+
+def test_every_tun2socks_download_is_pinned():
+    for backend in (netplatform.LinuxNet(lambda _message: None, "/tmp/bin"),
+                    netplatform.WindowsNet(lambda _message: None, "/tmp/bin")):
+        for arch in ("amd64", "arm64"):
+            tun2socks = backend.dependencies(arch)[0]
+            assert len(tun2socks.sha256) == 64, (backend.name, arch)
+
+
+def test_a_download_with_the_wrong_checksum_is_not_installed(tmp_path):
+    backend = netplatform.LinuxNet(lambda _message: None, str(tmp_path))
+
+    def download(url):
+        entry = url.rsplit("/", 1)[-1][:-len(".zip")]
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr(entry, b"tampered")
+        return buffer.getvalue()
+
+    with pytest.raises(RuntimeError, match="expected checksum"):
+        backend.ensure_dependencies("amd64", download)
+    assert not (tmp_path / "tun2socks").exists()
+    assert not backend.dependencies_ready("amd64")
