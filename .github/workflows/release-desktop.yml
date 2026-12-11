@@ -2,8 +2,10 @@ name: Desktop release
 
 # Builds the Windows client (installer + portable zip) and the Linux client
 # (AppImage + .deb on x64 and ARM64), and runs the test suite on each platform.
-#   - push to this branch: build and test only (nothing is published)
+#   - pull request, or push to master: build and test only (nothing is published)
 #   - push of a tag like v6.0.1: also publish a GitHub release
+#
+# The Android app is built and tested by android.yml.
 #
 # The Android app is not rebuilt. The release re-attaches the APK from the
 # previous release unchanged (checksum-verified) so the README's
@@ -11,8 +13,9 @@ name: Desktop release
 
 on:
   push:
-    branches: ['claude/fix-issue-21-bridge-timeout']
+    branches: [master]
     tags: ['v*']
+  pull_request:
   workflow_dispatch:
 
 permissions:
