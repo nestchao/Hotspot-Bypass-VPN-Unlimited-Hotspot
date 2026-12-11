@@ -554,10 +554,11 @@ class ProxyServer internal constructor(
 
         fun start() {
             thread(name = "Proxy-UDP-$associationId", isDaemon = true) {
-                val buffer = ByteArray(65_535)
+                val buffer = ByteArray(MAX_UDP_PAYLOAD_SIZE)
+                val packet = DatagramPacket(buffer, buffer.size)
                 try {
                     while (running.get() && open.get()) {
-                        val packet = DatagramPacket(buffer, buffer.size)
+                        packet.setData(buffer, 0, buffer.size)
                         relaySocket.receive(packet)
                         if (!acceptClientEndpoint(packet)) continue
 
@@ -585,19 +586,26 @@ class ProxyServer internal constructor(
                 throw IOException("malformed SOCKS5 UDP header")
             }
 
-            val payload = packet.data.copyOfRange(target.headerLength, packet.length)
             val targetAddress = InetAddress.getByName(target.targetHost)
             val key = "${targetAddress.hostAddress}:${target.targetPort}"
-            sendToTarget(key, payload, targetAddress, target.targetPort)
+            // Send the payload straight out of the receive buffer instead of copying it per datagram.
+            val payload = DatagramPacket(
+                packet.data,
+                target.headerLength,
+                packet.length - target.headerLength,
+                targetAddress,
+                target.targetPort
+            )
+            sendToTarget(key, payload)
             lastActivity = System.currentTimeMillis()
         }
 
-        private fun sendToTarget(key: String, payload: ByteArray, address: InetAddress, port: Int) {
+        private fun sendToTarget(key: String, payload: DatagramPacket) {
             var lastError: SocketException? = null
             repeat(2) {
                 val socket = targetSockets[key] ?: createTargetSocket(key)
                 try {
-                    socket.send(DatagramPacket(payload, payload.size, address, port))
+                    socket.send(payload)
                     return
                 } catch (error: SocketException) {
                     lastError = error
@@ -641,17 +649,21 @@ class ProxyServer internal constructor(
 
         private fun startResponseListener(key: String, socket: DatagramSocket) {
             thread(name = "Proxy-UDP-Response-$associationId-${pipeSequence.incrementAndGet()}", isDaemon = true) {
-                val buffer = ByteArray(65_535)
+                // Leave room in front of the payload for the SOCKS5 UDP header, so each reply is
+                // sent from this one buffer instead of being copied into a new array.
+                val buffer = ByteArray(MAX_UDP_HEADER_SIZE + MAX_UDP_PAYLOAD_SIZE)
+                val packet = DatagramPacket(buffer, MAX_UDP_HEADER_SIZE, MAX_UDP_PAYLOAD_SIZE)
                 try {
                     while (running.get() && open.get()) {
-                        val packet = DatagramPacket(buffer, buffer.size)
+                        packet.setData(buffer, MAX_UDP_HEADER_SIZE, MAX_UDP_PAYLOAD_SIZE)
                         socket.receive(packet)
                         val endpoint = clientEndpoint.get() ?: continue
                         val header = Socks5Parser.buildUdpHeader(packet.address, packet.port)
-                        val response = ByteArray(header.size + packet.length)
-                        System.arraycopy(header, 0, response, 0, header.size)
-                        System.arraycopy(packet.data, packet.offset, response, header.size, packet.length)
-                        relaySocket.send(DatagramPacket(response, response.size, endpoint.address, endpoint.port))
+                        val headerStart = MAX_UDP_HEADER_SIZE - header.size
+                        System.arraycopy(header, 0, buffer, headerStart, header.size)
+                        relaySocket.send(
+                            DatagramPacket(buffer, headerStart, header.size + packet.length, endpoint.address, endpoint.port)
+                        )
                         lastActivity = System.currentTimeMillis()
                     }
                 } catch (_: SocketTimeoutException) {
@@ -728,6 +740,12 @@ class ProxyServer internal constructor(
             socket?.close()
         } catch (_: Exception) {
         }
+    }
+
+    private companion object {
+        /** Largest SOCKS5 UDP reply header: RSV(2) + FRAG(1) + ATYP(1) + IPv6(16) + PORT(2). */
+        const val MAX_UDP_HEADER_SIZE = 22
+        const val MAX_UDP_PAYLOAD_SIZE = 65_535
     }
 
     private fun remainingMillis(deadlineNanos: Long): Long =
