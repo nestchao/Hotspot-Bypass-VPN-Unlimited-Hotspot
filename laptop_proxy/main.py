@@ -10,6 +10,7 @@ import os
 import time
 import subprocess
 import urllib.request
+from urllib.parse import urlparse
 import platform
 from netplatform import create_backend
 
@@ -91,6 +92,9 @@ BIN_DIR = os.path.join(CONFIG_DIR, "bin")
 
 # Reaching the phone is a LAN hop, so it should answer almost immediately.
 PHONE_CONNECT_TIMEOUT = 5
+# A dependency download's request head is a few hundred bytes; anything far
+# larger is not a request the bridge should handle.
+MAX_BRIDGE_HEADER_BYTES = 64 * 1024
 # The phone gives itself 15 s to reach the target over mobile data (see
 # ProxyServer.Config.connectTimeoutMs), so the bridge must wait longer than that
 # for its SOCKS reply. Giving up after 5 s turned slow mobile connections into
@@ -428,8 +432,13 @@ class HttpSocksBridge:
     def _handle(self, client):
         try:
             client.settimeout(10)
+            # Read the whole request head. Stopping at the first line would
+            # forward the rest of a CONNECT request's headers into the tunnel
+            # when they arrive in a later packet, which breaks the TLS handshake.
             data = b""
-            while b"\r\n" not in data:
+            while b"\r\n\r\n" not in data:
+                if len(data) > MAX_BRIDGE_HEADER_BYTES:
+                    return
                 chunk = client.recv(4096)
                 if not chunk: return
                 data += chunk
@@ -441,22 +450,31 @@ class HttpSocksBridge:
 
             if method.upper() == "CONNECT":
                 host, port = target.rsplit(":", 1)
+                host = host.strip("[]")  # "[2001:db8::1]:443"
                 port = int(port)
             else:
-                from urllib.parse import urlparse
                 parsed = urlparse(target)
                 host, port = parsed.hostname or "", parsed.port or 80
 
-            relay = self._socks5_connect(host, port)
-            if relay is None:
+            try:
+                relay = self._open_socks5(host, port)
+            except SocksError as error:
+                # Keep the reason per request: several downloads run at once,
+                # and a shared field could give one request another's error.
+                self.last_error = str(error)
+                self.log(f"Could not reach {host}:{port}: {error}")
                 # The reason phrase ends up in the client's error message
                 # ("Tunnel connection failed: 502 <reason>"), so keep it to one short line.
-                reason = " ".join(self.last_error.split())[:160] or "Bad Gateway"
+                reason = " ".join(str(error).split())[:160] or "Bad Gateway"
                 client.sendall(f"HTTP/1.1 502 {reason.encode('ascii', 'replace').decode()}\r\n\r\n".encode("ascii"))
                 return
 
             if method.upper() == "CONNECT":
                 client.sendall(b"HTTP/1.1 200 Connection Established\r\n\r\n")
+                # Pass on anything the client sent right after the request head.
+                early = data.split(b"\r\n\r\n", 1)[1]
+                if early:
+                    relay.sendall(early)
                 self._pipe(client, relay)
             else:
                 relay.sendall(data)
