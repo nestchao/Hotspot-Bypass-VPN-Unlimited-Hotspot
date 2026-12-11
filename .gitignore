@@ -37,3 +37,7 @@ host_client_connection_summary.txt
 
 # Stale project structure reference (manually maintained, always out of date)
 structure.txt
+
+# Kotlin compiler error logs and old Windows app build output
+.kotlin/
+windows_app/build/
