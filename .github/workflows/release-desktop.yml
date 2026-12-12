@@ -57,9 +57,12 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/Hotspot-Bypass-VPN.apk
-          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n1)apksigner"
-          cert="$("$apksigner" verify --print-certs dist/Hotspot-Bypass-VPN.apk | awk -F': ' '/Signer #1 certificate SHA-256 digest/ { print $2 }')"
+          cert="$(python3 .github/scripts/apk-cert-sha256.py dist/Hotspot-Bypass-VPN.apk)"
           echo "APK signing certificate SHA-256: $cert"
+          if [ "${#cert}" -ne 64 ]; then
+            echo "::error::Could not read the APK's signing certificate"
+            exit 1
+          fi
           if [ "$cert" = "$RELEASED_APK_CERT_SHA256" ]; then
             echo same-key > dist/signing.txt
           else
