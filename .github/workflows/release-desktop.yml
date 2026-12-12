@@ -33,15 +33,34 @@ jobs:
         env:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
         run: |
-          # The released APKs are debug-signed. With the same debug.keystore
-          # stored as this secret, the new APK installs over the old app.
-          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
-            mkdir -p ~/.android
-            echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
-            echo "Using the debug.keystore from the ANDROID_DEBUG_KEYSTORE_BASE64 secret"
-          else
-            echo "No ANDROID_DEBUG_KEYSTORE_BASE64 secret; the runner's own debug key signs the APK"
+          set -euo pipefail
+          # The secret holds the keystore that signs the released APKs, so a
+          # new release installs over the old app. Gradle is pointed at it
+          # directly; a debug keystore copied to ~/.android was not used, and
+          # each build got a new random key.
+          if [ -z "$DEBUG_KEYSTORE_BASE64" ]; then
+            if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+              echo "::error::A release needs the ANDROID_DEBUG_KEYSTORE_BASE64 secret, or its APK gets a new random key"
+              exit 1
+            fi
+            echo "No ANDROID_DEBUG_KEYSTORE_BASE64 secret; this test build uses a throwaway key"
+            exit 0
           fi
+          keystore="$RUNNER_TEMP/project.keystore"
+          printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$keystore"
+          if ! keytool -list -v -keystore "$keystore" -storepass android -alias androiddebugkey > "$RUNNER_TEMP/keystore.txt" 2>&1; then
+            grep -v '^Picked up' "$RUNNER_TEMP/keystore.txt" | sed 's/^/keytool: /' | head -3
+            echo "::error::The ANDROID_DEBUG_KEYSTORE_BASE64 secret is not a debug keystore with the key androiddebugkey and the password android"
+            exit 1
+          fi
+          cert="$(grep -m1 -E '^[[:space:]]*SHA256:' "$RUNNER_TEMP/keystore.txt" | sed -E 's/.*SHA256:[[:space:]]*//' | tr -d ':' | tr 'A-F' 'a-f')"
+          if [ "${#cert}" -ne 64 ]; then
+            echo "::error::Could not read the certificate of the key in the secret"
+            exit 1
+          fi
+          echo "Key in the secret: $cert"
+          echo "ANDROID_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
+          echo "EXPECTED_APK_CERT_SHA256=$cert" >> "$GITHUB_ENV"
       - name: Run unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
       - name: Build APK
@@ -55,6 +74,10 @@ jobs:
           echo "APK signing certificate SHA-256: $cert"
           if [ "${#cert}" -ne 64 ]; then
             echo "::error::Could not read the APK's signing certificate"
+            exit 1
+          fi
+          if [ -n "${EXPECTED_APK_CERT_SHA256:-}" ] && [ "$cert" != "$EXPECTED_APK_CERT_SHA256" ]; then
+            echo "::error::The APK is not signed with the key in the secret"
             exit 1
           fi
       - name: Upload test reports
