@@ -16,12 +16,6 @@ on:
 permissions:
   contents: read
 
-env:
-  # SHA-256 of the certificate that signed the APKs released up to v6.1.1.
-  # Android only installs an update over the old app when the signing
-  # certificate matches; the release notes say so when it does not.
-  RELEASED_APK_CERT_SHA256: f5797ffb0fed5541ba2d08f295e0c086501c865b807cb343ee643b489dc9d8c9
-
 jobs:
   build-android:
     name: Build Android app
@@ -52,7 +46,7 @@ jobs:
         run: ./gradlew --no-daemon testDebugUnitTest
       - name: Build APK
         run: ./gradlew --no-daemon assembleDebug
-      - name: Check the signing key
+      - name: Show the signing key
         run: |
           set -euo pipefail
           mkdir -p dist
@@ -63,12 +57,6 @@ jobs:
             echo "::error::Could not read the APK's signing certificate"
             exit 1
           fi
-          if [ "$cert" = "$RELEASED_APK_CERT_SHA256" ]; then
-            echo same-key > dist/signing.txt
-          else
-            echo new-key > dist/signing.txt
-            echo "::warning::This APK is not signed with the key of the released app, so it cannot be installed over it."
-          fi
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v4
@@ -78,9 +66,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: |
-            dist/Hotspot-Bypass-VPN.apk
-            dist/signing.txt
+          path: dist/Hotspot-Bypass-VPN.apk
           if-no-files-found: error
 
   build-windows:
@@ -256,10 +242,26 @@ jobs:
           find artifacts -name 'Hotspot_Bypass_VPN_Linux_*.deb' -exec cp {} release/ \;
           (cd release && sha256sum Hotspot-Bypass-VPN.apk HotspotBypassVPNSetup.exe Hotspot_Bypass_VPN_Windows.zip Hotspot_Bypass_VPN_Windows_ARM64.zip Hotspot_Bypass_VPN_Linux-*.AppImage Hotspot_Bypass_VPN_Linux_*.deb > SHA256SUMS.txt)
           cat release/SHA256SUMS.txt
+      - name: Compare the signing key with the previous release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Android only installs the new APK over the old app when both are
+          # signed with the same key. The notes tell users to uninstall first
+          # when the key changed since the latest release.
+          set -euo pipefail
+          mkdir -p previous
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern Hotspot-Bypass-VPN.apk --dir previous
+          new_cert="$(python3 .github/scripts/apk-cert-sha256.py release/Hotspot-Bypass-VPN.apk)"
+          old_cert="$(python3 .github/scripts/apk-cert-sha256.py previous/Hotspot-Bypass-VPN.apk)"
+          echo "New APK key:      $new_cert"
+          echo "Previous APK key: $old_cert"
+          if [ "$new_cert" = "$old_cert" ]; then echo same-key > signing.txt; else echo new-key > signing.txt; fi
+          cat signing.txt
       - name: Write release notes
         run: |
           set -euo pipefail
-          signing="$(cat "$(find artifacts -name signing.txt | head -n1)")"
+          signing="$(cat signing.txt)"
           bash .github/scripts/write-release-notes.sh "$GITHUB_REF_NAME" release/SHA256SUMS.txt "$signing" > notes.md
           cat notes.md
       - uses: softprops/action-gh-release@v2
