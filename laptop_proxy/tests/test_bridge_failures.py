@@ -234,3 +234,80 @@ def test_connecting_the_vpn_fails_early_when_the_phone_is_unreachable():
     # It must stop before touching routes, downloads or the tun2socks process.
     assert not any("Cleaning up old routes" in line or "Downloading" in line for line in logs)
     assert tunnel.process is None
+
+
+# --- Request parsing in the bridge -------------------------------------------
+
+class RecordingSocks(FakeSocksServer):
+    """Like FakeSocksServer, but also records what the client sends through the tunnel."""
+
+    def __init__(self):
+        self.tunnelled = b""
+        super().__init__()
+
+    def _serve(self):
+        conn, _ = self.server.accept()
+        with conn:
+            self._recv_exact(conn, 3)
+            conn.sendall(b"\x05\x00")
+            head = self._recv_exact(conn, 4)
+            if head[3] == 1:
+                rest = self._recv_exact(conn, 4 + 2)
+            else:
+                length = self._recv_exact(conn, 1)
+                rest = length + self._recv_exact(conn, length[0] + 2)
+            self.request = head + rest
+            conn.sendall(b"\x05\x00\x00\x01" + b"\x00" * 6)
+            conn.settimeout(2)
+            try:
+                while True:
+                    chunk = conn.recv(4096)
+                    if not chunk:
+                        break
+                    self.tunnelled += chunk
+            except OSError:
+                pass
+
+
+def _send_connect(bridge_port, pieces, payload):
+    client = socket.create_connection(("127.0.0.1", bridge_port), timeout=5)
+    for piece in pieces:
+        client.sendall(piece)
+        time.sleep(0.2)
+    reply = b""
+    while b"\r\n\r\n" not in reply:
+        reply += client.recv(4096)
+    client.sendall(payload)
+    time.sleep(0.3)
+    client.close()
+    return reply
+
+
+def _running_bridge(socks_port):
+    local = _free_port()
+    bridge = HttpSocksBridge(local, "127.0.0.1", socks_port, log_fn=lambda _m: None)
+    bridge.start()
+    time.sleep(0.3)
+    return bridge, local
+
+
+def test_connect_headers_split_across_packets_stay_out_of_the_tunnel():
+    phone = RecordingSocks()
+    bridge, local = _running_bridge(phone.port)
+    reply = _send_connect(local, [
+        b"CONNECT github.com:443 HTTP/1.1\r\n",
+        b"Host: github.com:443\r\nUser-Agent: test\r\n\r\n",
+    ], b"tls-client-hello")
+    bridge.stop()
+    phone.close()
+    assert reply.startswith(b"HTTP/1.1 200")
+    assert phone.tunnelled == b"tls-client-hello"
+
+
+def test_connect_to_a_bracketed_ipv6_address_drops_the_brackets():
+    phone = RecordingSocks()
+    bridge, local = _running_bridge(phone.port)
+    _send_connect(local, [b"CONNECT [2001:db8::1]:443 HTTP/1.1\r\n\r\n"], b"x")
+    bridge.stop()
+    phone.close()
+    assert phone.request == b"\x05\x01\x00\x03" + bytes([11]) + b"2001:db8::1" + (443).to_bytes(2, "big")

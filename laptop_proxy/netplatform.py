@@ -13,6 +13,7 @@ a single code path.  Linux needs the privileged setup *before* tun2socks starts
 configures the adapter only after tun2socks created it.
 """
 from dataclasses import dataclass
+import hashlib
 import io
 import os
 import shutil
@@ -28,6 +29,16 @@ TUN2SOCKS_BASE = (
     f"v{TUN2SOCKS_VERSION}"
 )
 
+# SHA-256 of each tun2socks release zip. The Windows client runs as Administrator
+# and the Linux binary carries all traffic, so a download that does not match is
+# rejected instead of being run. Update these when TUN2SOCKS_VERSION changes.
+TUN2SOCKS_SHA256 = {
+    "windows-amd64": "06c71bc30e557ceab6964543bd0d68e1b9dfefa272b51a46f60171af621b5f42",
+    "windows-arm64": "6205ddc22a991d9dba9457361b6d4fde7e51b4ca388fafa89fe883a8969202c0",
+    "linux-amd64": "4aa7737009a9f06b9f4957c4fc12932ae0cd2039471d2ae4e5d4666ffeb40a2e",
+    "linux-arm64": "b83bc4961b33aa3ec0399c801a97c2c47766462991ffa488a4cbaee1ab3e0bff",
+}
+
 # Installed by the .deb package and by the AppImage build.
 INSTALLED_HELPER = "/usr/lib/hotspot-bypass/hotspot-bypass-net"
 
@@ -41,6 +52,8 @@ class Dependency:
     member: str = ""
     member_suffix: str = ""
     executable: bool = False
+    # SHA-256 of the downloaded zip; empty means not pinned.
+    sha256: str = ""
 
 
 class NetBackend:
@@ -117,6 +130,13 @@ class NetBackend:
         return self.tun2socks_path
 
     def _write_dependency(self, dependency, data, path):
+        if dependency.sha256:
+            actual = hashlib.sha256(data).hexdigest()
+            if actual != dependency.sha256.lower():
+                raise RuntimeError(
+                    f"{dependency.url} does not match its expected checksum "
+                    f"(got {actual}); the file was not installed."
+                )
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             if dependency.member:
                 payload = archive.read(dependency.member)
@@ -182,6 +202,7 @@ class WindowsNet(NetBackend):
                 name="tun2socks.exe",
                 url=f"{TUN2SOCKS_BASE}/tun2socks-windows-{arch}.zip",
                 member_suffix=".exe",
+                sha256=TUN2SOCKS_SHA256.get(f"windows-{arch}", ""),
             ),
             Dependency(
                 name="wintun.dll",
@@ -268,6 +289,7 @@ class LinuxNet(NetBackend):
                 url=f"{TUN2SOCKS_BASE}/tun2socks-linux-{arch}.zip",
                 member=f"tun2socks-linux-{arch}",
                 executable=True,
+                sha256=TUN2SOCKS_SHA256.get(f"linux-{arch}", ""),
             ),
         ]
 

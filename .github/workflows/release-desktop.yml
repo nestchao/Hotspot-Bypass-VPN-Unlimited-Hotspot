@@ -1,29 +1,74 @@
-name: Desktop release
+name: Build and release
 
-# Builds the Windows client (installer + portable zip) and the Linux client
-# (AppImage + .deb on x64 and ARM64), and runs the test suite on each platform.
-#   - push to this branch: build and test only (nothing is published)
-#   - push of a tag like v6.0.1: also publish a GitHub release
-#
-# The Android app is not rebuilt. The release re-attaches the APK from the
-# previous release unchanged (checksum-verified) so the README's
-# releases/latest/download/Hotspot-Bypass-VPN.apk link keeps working.
+# Builds and tests the Android app (APK), the Windows client (installer +
+# portable zip) and the Linux client (AppImage + .deb on x64 and ARM64).
+#   - pull request, or push to master: build and test only (nothing is published)
+#   - push of a tag like v6.1.2: also publish a GitHub release, with the notes
+#     in .github/release-notes/<tag>.md
 
 on:
   push:
-    branches: ['claude/fix-issue-21-bridge-timeout']
+    branches: [master]
     tags: ['v*']
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
-env:
-  # The Android APK carried over from the previous release, and its SHA-256.
-  APK_FROM_TAG: v6.0.2
-  APK_SHA256: 8e9c1c9123e7f35cfe85c4cf4c2283c56a75c19f9fd89fd0c01f111569b63571
-
 jobs:
+  build-android:
+    name: Build Android app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      # The ubuntu-latest image already has the Android SDK (ANDROID_HOME is
+      # set), and the Android Gradle plugin uses it directly.
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Sign with the project's key when one is set up
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          # The released APKs are debug-signed. With the same debug.keystore
+          # stored as this secret, the new APK installs over the old app.
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            mkdir -p ~/.android
+            echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
+            echo "Using the debug.keystore from the ANDROID_DEBUG_KEYSTORE_BASE64 secret"
+          else
+            echo "No ANDROID_DEBUG_KEYSTORE_BASE64 secret; the runner's own debug key signs the APK"
+          fi
+      - name: Run unit tests
+        run: ./gradlew --no-daemon testDebugUnitTest
+      - name: Build APK
+        run: ./gradlew --no-daemon assembleDebug
+      - name: Show the signing key
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/Hotspot-Bypass-VPN.apk
+          cert="$(python3 .github/scripts/apk-cert-sha256.py dist/Hotspot-Bypass-VPN.apk)"
+          echo "APK signing certificate SHA-256: $cert"
+          if [ "${#cert}" -ne 64 ]; then
+            echo "::error::Could not read the APK's signing certificate"
+            exit 1
+          fi
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-reports
+          path: app/build/reports/tests/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: dist/Hotspot-Bypass-VPN.apk
+          if-no-files-found: error
+
   build-windows:
     name: Build Windows client (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
@@ -175,73 +220,49 @@ jobs:
   publish:
     name: Publish GitHub release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build-windows, build-linux]
+    needs: [build-android, build-windows, build-linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
       - name: Collect release files
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p release
           find artifacts -type f
+          cp "$(find artifacts -name Hotspot-Bypass-VPN.apk | head -n1)" release/Hotspot-Bypass-VPN.apk
           cp "$(find artifacts -name HotspotBypassVPNSetup.exe | head -n1)" release/HotspotBypassVPNSetup.exe
           cp "$(find artifacts -name Hotspot_Bypass_VPN_Windows_Portable.zip | head -n1)" release/Hotspot_Bypass_VPN_Windows.zip
           cp "$(find artifacts -name Hotspot_Bypass_VPN_Windows_ARM64_Portable.zip | head -n1)" release/Hotspot_Bypass_VPN_Windows_ARM64.zip
           find artifacts -name 'Hotspot_Bypass_VPN_Linux-*.AppImage' -exec cp {} release/ \;
           find artifacts -name 'Hotspot_Bypass_VPN_Linux_*.deb' -exec cp {} release/ \;
-          gh release download "$APK_FROM_TAG" --repo "$GITHUB_REPOSITORY" --pattern Hotspot-Bypass-VPN.apk --dir release
-          echo "$APK_SHA256  release/Hotspot-Bypass-VPN.apk" | sha256sum --check
           (cd release && sha256sum Hotspot-Bypass-VPN.apk HotspotBypassVPNSetup.exe Hotspot_Bypass_VPN_Windows.zip Hotspot_Bypass_VPN_Windows_ARM64.zip Hotspot_Bypass_VPN_Linux-*.AppImage Hotspot_Bypass_VPN_Linux_*.deb > SHA256SUMS.txt)
           cat release/SHA256SUMS.txt
+      - name: Compare the signing key with the previous release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Android only installs the new APK over the old app when both are
+          # signed with the same key. The notes tell users to uninstall first
+          # when the key changed since the latest release.
+          set -euo pipefail
+          mkdir -p previous
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern Hotspot-Bypass-VPN.apk --dir previous
+          new_cert="$(python3 .github/scripts/apk-cert-sha256.py release/Hotspot-Bypass-VPN.apk)"
+          old_cert="$(python3 .github/scripts/apk-cert-sha256.py previous/Hotspot-Bypass-VPN.apk)"
+          echo "New APK key:      $new_cert"
+          echo "Previous APK key: $old_cert"
+          if [ "$new_cert" = "$old_cert" ]; then echo same-key > signing.txt; else echo new-key > signing.txt; fi
+          cat signing.txt
       - name: Write release notes
         run: |
           set -euo pipefail
-          tag="${GITHUB_REF_NAME}"
-          sha_of() { grep " $1\$" release/SHA256SUMS.txt | cut -d' ' -f1; }
-          cat > notes.md <<NOTES
-          # Hotspot Bypass VPN ${tag}
-
-          Bug-fix update for the **Windows client**. The Android app and the Linux client are unchanged.
-
-          ## Fixed: "VPN start error: argument of type 'NoneType' is not iterable" (#25)
-
-          On Windows systems whose language uses a non-UTF-8 console code page (for example Turkish), the client crashed while waiting for the virtual network adapter, even though the adapter had been created. It now reads the \`netsh\` output safely.
-
-          ## Improved: first-run download errors (#21)
-
-          If downloading \`tun2socks.exe\` and \`wintun.dll\` through the phone fails, the log now explains that the phone needs working internet, and lists the files and the folder for a manual download.
-
-          ## Docs
-
-          The guides no longer tell you to enter a port on the phone. The Windows and Linux clients already have the phone IP (\`192.168.49.1\`) and port (\`8080\`) filled in.
-
-          ## Android app
-
-          The Android app is unchanged. \`Hotspot-Bypass-VPN.apk\` is the same file as in ${APK_FROM_TAG} (identical SHA-256), attached so the download links keep working.
-
-          ## Downloads
-
-          | File | Platform | SHA256 |
-          | :--- | :--- | :--- |
-          | \`Hotspot-Bypass-VPN.apk\` | Android 7.0+ (host) | \`$(sha_of Hotspot-Bypass-VPN.apk)\` |
-          | \`HotspotBypassVPNSetup.exe\` | Windows 10/11 (installer) | \`$(sha_of HotspotBypassVPNSetup.exe)\` |
-          | \`Hotspot_Bypass_VPN_Windows.zip\` | Windows 10/11 x64 (portable) | \`$(sha_of Hotspot_Bypass_VPN_Windows.zip)\` |
-          | \`Hotspot_Bypass_VPN_Windows_ARM64.zip\` | Windows 11 on ARM64 (portable) | \`$(sha_of Hotspot_Bypass_VPN_Windows_ARM64.zip)\` |
-          | \`Hotspot_Bypass_VPN_Linux-x86_64.AppImage\` | Linux x86_64 (portable) | \`$(sha_of Hotspot_Bypass_VPN_Linux-x86_64.AppImage)\` |
-          | \`Hotspot_Bypass_VPN_Linux-aarch64.AppImage\` | Linux ARM64 (portable) | \`$(sha_of Hotspot_Bypass_VPN_Linux-aarch64.AppImage)\` |
-          | \`Hotspot_Bypass_VPN_Linux_amd64.deb\` | Debian/Ubuntu x86_64 | \`$(sha_of Hotspot_Bypass_VPN_Linux_amd64.deb)\` |
-          | \`Hotspot_Bypass_VPN_Linux_arm64.deb\` | Debian/Ubuntu ARM64 | \`$(sha_of Hotspot_Bypass_VPN_Linux_arm64.deb)\` |
-
-          The portable ZIP must be **fully extracted** before running. The Windows files are unsigned, so SmartScreen or Windows Defender may warn on first run; see the antivirus note in the ${APK_FROM_TAG} release notes (#11). Linux packages are unsigned too: make the AppImage executable before running (\`chmod +x\`). On Ubuntu 24.04 and newer, install \`libfuse2\` if the AppImage refuses to start, or run it with \`--appimage-extract-and-run\`.
-
-          **License:** MIT
-          NOTES
+          signing="$(cat signing.txt)"
+          bash .github/scripts/write-release-notes.sh "$GITHUB_REF_NAME" release/SHA256SUMS.txt "$signing" > notes.md
           cat notes.md
       - uses: softprops/action-gh-release@v2
         with:
