@@ -176,12 +176,14 @@ const zh: Dict = {
       p2: '可以用 SHA-256 校验文件，或按下方说明从源码运行。详见 <a href="https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues/11">issue #11</a>。',
     },
     upgrade: { title: '从旧版本升级', items: [
+      '从 v6.1.1 或更早版本升级时，直接覆盖安装新 APK，设置会保留。如果装过 v6.1.2，请先卸载一次，因为它使用了不同的签名密钥。',
       'APK 使用调试签名。如果无法覆盖安装旧版本，请先卸载旧版本，再重新填写设置。',
       'APK 文件名从 <code>Hotspot_Bypass_VPN.apk</code> 改为 <code>Hotspot-Bypass-VPN.apk</code>。',
       'Windows 客户端现在提供安装包和便携版 ZIP，不再是单个 .exe 文件。',
     ] },
     build: { title: '从源码构建', android: 'Android App', windows: 'Windows 客户端', linux: 'Linux 客户端', exe: '用 <code>build_exe.bat</code> 打包独立程序。', linuxNote: '用 <code>packaging/linux/build_linux.sh</code> 构建 AppImage 和 .deb。' },
     changelog: { title: '更新日志', entries: [
+      { v: '6.1.3', date: '2026 年 12 月', items: ['修复：Android App 重新使用与 v6.1.1 相同的签名密钥，可直接覆盖安装 v6.1.1 及更早版本（v6.1.2 用户需先卸载一次）', '改进：转发 UDP 流量时不再复制每个数据包，降低热点手机的内存占用', '修复：服务重启后唤醒锁可能未释放，导致热点手机无法休眠', '修复：Windows 和 Linux 客户端在每次自动重启隧道后健康检查不断累积', '安全：tun2socks 下载后会先与官方 v2.5.2 校验值比对再运行', '修复：经手机首次下载时，请求分成多个网络包到达会导致下载失败'] },
       { v: '6.1.1', date: '2026 年 12 月', items: ['修复：在土耳其语等非 UTF-8 系统语言下，Windows 启动报错 “argument of type NoneType is not iterable”', '改进：首次下载失败时给出更清晰的提示和手动下载清单', '文档：笔记本客户端已预填手机 IP 和端口', 'Android 和 Linux 版本未改动'] },
       { v: '6.1.0', date: '2026 年 12 月', items: ['新增：Linux 客户端 — 提供 x86_64 和 ARM64 的 AppImage 与 .deb', 'Linux：通过 tun2socks 让所有流量和 DNS 走手机', 'Linux：网络配置使用 polkit 授权的小型助手，主程序不以 root 运行', 'Windows 和 Android 版本未改动'] },
       { v: '6.0.2', date: '2026 年 12 月', items: ['新增：适用于骁龙 X 等设备的 Windows ARM64 便携版', '修复：x64 版本在模拟环境下运行时也会下载 ARM64 的 tun2socks 和 wintun', '调整：Windows 客户端的游戏主机共享卡片暂时停用'] },
