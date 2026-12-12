@@ -172,7 +172,7 @@ bash packaging/linux/build_linux.sh   # optional: AppImage + .deb (VERSION=x.y.z
 ./gradlew testDebugUnitTest                         # Android unit tests (JDK 17+)
 cd laptop_proxy && python -m pytest                 # desktop client tests
 ```
-Every pull request runs both on GitHub Actions: the Android tests and debug APK in `android.yml`, and the desktop tests and packages for Windows and Linux (x64 and ARM64) in `release-desktop.yml`.
+Every pull request runs both on GitHub Actions in `release-desktop.yml`: the Android tests and APK, and the desktop tests and packages for Windows and Linux (x64 and ARM64). Pushing a tag like `v6.1.2` also publishes a release, with the notes from `.github/release-notes/<tag>.md`.
 
 **Website** (Astro)
 ```bash
