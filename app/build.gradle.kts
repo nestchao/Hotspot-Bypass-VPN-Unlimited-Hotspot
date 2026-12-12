@@ -4,6 +4,11 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// The released APKs are signed with the project's own key. The release
+// workflow decodes it to a file and sets ANDROID_KEYSTORE_PATH. Without it,
+// the debug build uses this computer's own debug key, as before.
+val projectKeystore: String? = System.getenv("ANDROID_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "com.example.hotspot_bypass_vpn"
     compileSdk = 35
@@ -12,8 +17,8 @@ android {
         applicationId = "com.example.hotspot_bypass_vpn"
         minSdk = 24
         targetSdk = 35
-        versionCode = 3
-        versionName = "6.1.2"
+        versionCode = 4
+        versionName = "6.1.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -22,7 +27,23 @@ android {
         }
     }
 
+    signingConfigs {
+        if (projectKeystore != null) {
+            create("project") {
+                storeFile = file(projectKeystore)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: "android"
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: "androiddebugkey"
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: "android"
+            }
+        }
+    }
+
     buildTypes {
+        getByName("debug") {
+            if (projectKeystore != null) {
+                signingConfig = signingConfigs.getByName("project")
+            }
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Writes the GitHub release notes for a tag to stdout.
 #   write-release-notes.sh <tag> <SHA256SUMS.txt> <same-key|new-key>
+# new-key means the APK's key differs from the latest release's; the generic
+# uninstall section is added unless the notes file has its own.
 # The hand-written part comes from .github/release-notes/<tag>.md, so each
 # release gets its own notes instead of repeating the previous release's.
 set -euo pipefail
@@ -26,7 +28,9 @@ sha_of() {
 
 cat "$notes_file"
 
-if [ "$signing" = "new-key" ]; then
+# A release whose notes explain the Android update themselves (for example,
+# one that goes back to an older key) keeps its own wording.
+if [ "$signing" = "new-key" ] && ! grep -q '^## Updating the Android app' "$notes_file"; then
   cat <<'NOTES'
 
 ## Updating the Android app
