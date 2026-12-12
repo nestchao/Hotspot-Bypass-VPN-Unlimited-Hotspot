@@ -172,7 +172,7 @@ bash packaging/linux/build_linux.sh   # optional: AppImage + .deb (VERSION=x.y.z
 ./gradlew testDebugUnitTest                         # Android unit tests (JDK 17+)
 cd laptop_proxy && python -m pytest                 # desktop client tests
 ```
-Every pull request runs both on GitHub Actions in `release-desktop.yml`: the Android tests and APK, and the desktop tests and packages for Windows and Linux (x64 and ARM64). Pushing a tag like `v6.1.2` also publishes a release, with the notes from `.github/release-notes/<tag>.md`.
+Every pull request runs both on GitHub Actions in `release-desktop.yml`: the Android tests and APK, and the desktop tests and packages for Windows and Linux (x64 and ARM64). Pushing a tag like `v6.1.2` also publishes a release, with the notes from `.github/release-notes/<tag>.md`. A release needs the `ANDROID_DEBUG_KEYSTORE_BASE64` secret: the APK must be signed with the same key as earlier releases so it installs over the old app, and the build fails otherwise.
 
 **Website** (Astro)
 ```bash
