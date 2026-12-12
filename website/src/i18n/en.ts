@@ -174,12 +174,14 @@ const en = {
       p2: 'Check the SHA-256 hash, or run it from source below. See <a href="https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues/11">issue #11</a>.',
     },
     upgrade: { title: 'Upgrading from an older version', items: [
+      'From v6.1.1 or earlier, install the new APK over the old app and your settings are kept. If you installed v6.1.2, uninstall it once first, because it was signed with a different key.',
       'The APK is debug-signed. If Android refuses to install over an older build, uninstall the old one first and re-enter your settings.',
       'The APK file name changed from <code>Hotspot_Bypass_VPN.apk</code> to <code>Hotspot-Bypass-VPN.apk</code>.',
       'The Windows client now ships as an installer or a portable ZIP instead of a single .exe.',
     ] },
     build: { title: 'Build from source', android: 'Android app', windows: 'Windows client', linux: 'Linux client', exe: 'Build the standalone package with <code>build_exe.bat</code>.', linuxNote: 'Build the AppImage and .deb with <code>packaging/linux/build_linux.sh</code>.' },
     changelog: { title: 'Changelog', entries: [
+      { v: '6.1.3', date: 'December 2026', items: ['Fixed: the Android app is signed with the same key as v6.1.1 again, so it installs over v6.1.1 and earlier (v6.1.2 users uninstall once)', 'Improved: UDP traffic is relayed without copying every packet, which lowers memory use on the host phone', 'Fixed: a wake lock that could keep the host phone awake after the service restarted', 'Fixed: health checks piling up after each automatic tunnel restart on Windows and Linux', 'Security: the tun2socks download is checked against the official v2.5.2 checksum before it runs', 'Fixed: first-run downloads through the phone failing when a request arrived in more than one network packet'] },
       { v: '6.1.1', date: 'December 2026', items: ['Fixed: Windows start error "argument of type NoneType is not iterable" on non-UTF-8 languages such as Turkish', 'Improved: clearer message and manual download list when the first-run download fails', 'Docs: the laptop clients already have the phone IP and port filled in', 'Android and Linux are unchanged'] },
       { v: '6.1.0', date: 'December 2026', items: ['Added: Linux client — AppImage and .deb for x86_64 and ARM64', 'Linux: all traffic and DNS go through the phone via tun2socks', 'Linux: network setup uses a polkit-authorized helper, so the app never runs as root', 'Windows and Android are unchanged'] },
       { v: '6.0.2', date: 'December 2026', items: ['Added: Windows ARM64 portable build for Snapdragon X and similar laptops', 'Fixed: the ARM64 tun2socks and wintun files are downloaded even when the x64 build runs under emulation', 'Changed: the console sharing card is temporarily disabled in the Windows client'] },
