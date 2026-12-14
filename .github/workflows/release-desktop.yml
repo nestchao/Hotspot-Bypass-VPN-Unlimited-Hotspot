@@ -29,28 +29,39 @@ jobs:
       # The ubuntu-latest image already has the Android SDK (ANDROID_HOME is
       # set), and the Android Gradle plugin uses it directly.
       - uses: gradle/actions/setup-gradle@v4
-      - name: Sign with the project's key when one is set up
+      - name: Sign with the project's release key when one is set up
         env:
-          DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          # The secret holds the keystore that signs the released APKs, so a
-          # new release installs over the old app. Gradle is pointed at it
-          # directly; a debug keystore copied to ~/.android was not used, and
-          # each build got a new random key.
-          if [ -z "$DEBUG_KEYSTORE_BASE64" ]; then
+          # From v6.2.0 the app has its own ID (io.github.nestchao.hotspotbypass)
+          # and is signed with a real release key, not a debug key, because
+          # IzzyOnDroid and F-Droid do not accept debug-signed APKs. Without
+          # the secrets, pull request and master builds use a throwaway key.
+          if [ -z "$KEYSTORE_BASE64" ]; then
             if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-              echo "::error::A release needs the ANDROID_DEBUG_KEYSTORE_BASE64 secret, or its APK gets a new random key"
+              echo "::error::A release needs the ANDROID_RELEASE_KEYSTORE_BASE64 secret (and its password and alias secrets)"
               exit 1
             fi
-            echo "No ANDROID_DEBUG_KEYSTORE_BASE64 secret; this test build uses a throwaway key"
+            echo "No ANDROID_RELEASE_KEYSTORE_BASE64 secret; this test build uses a throwaway key"
             exit 0
           fi
-          keystore="$RUNNER_TEMP/project.keystore"
-          printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$keystore"
-          if ! keytool -list -v -keystore "$keystore" -storepass android -alias androiddebugkey > "$RUNNER_TEMP/keystore.txt" 2>&1; then
+          if [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::error::Set the ANDROID_RELEASE_KEYSTORE_PASSWORD and ANDROID_RELEASE_KEY_ALIAS secrets too"
+            exit 1
+          fi
+          keystore="$RUNNER_TEMP/release.keystore"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$keystore"
+          if ! keytool -list -v -keystore "$keystore" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > "$RUNNER_TEMP/keystore.txt" 2>&1; then
             grep -v '^Picked up' "$RUNNER_TEMP/keystore.txt" | sed 's/^/keytool: /' | head -3
-            echo "::error::The ANDROID_DEBUG_KEYSTORE_BASE64 secret is not a debug keystore with the key androiddebugkey and the password android"
+            echo "::error::Could not open the key in ANDROID_RELEASE_KEYSTORE_BASE64 with the password and alias in the secrets"
+            exit 1
+          fi
+          if grep -q 'CN=Android Debug' "$RUNNER_TEMP/keystore.txt"; then
+            echo "::error::The release key is an Android debug key; IzzyOnDroid and F-Droid do not accept it"
             exit 1
           fi
           cert="$(grep -m1 -E '^[[:space:]]*SHA256:' "$RUNNER_TEMP/keystore.txt" | sed -E 's/.*SHA256:[[:space:]]*//' | tr -d ':' | tr 'A-F' 'a-f')"
@@ -64,14 +75,22 @@ jobs:
       - name: Run unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
       - name: Build APK
-        run: ./gradlew --no-daemon assembleDebug
-      - name: Show the signing key
         env:
-          RELEASE_APK_CERT_SHA256: f5797ffb0fed5541ba2d08f295e0c086501c865b807cb343ee643b489dc9d8c9
+          # Read by app/build.gradle.kts when ANDROID_KEYSTORE_PATH is set.
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon assembleRelease
+      - name: Check the signing key and size
+        env:
+          # SHA-256 of the release key's certificate, saved as a repository
+          # variable so every release is refused if it is signed with any
+          # other key. Users can only update in place with the same key.
+          RELEASE_APK_CERT_SHA256: ${{ vars.ANDROID_RELEASE_CERT_SHA256 }}
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/Hotspot-Bypass-VPN.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/Hotspot-Bypass-VPN.apk
           cert="$(python3 .github/scripts/apk-cert-sha256.py dist/Hotspot-Bypass-VPN.apk)"
           echo "APK signing certificate SHA-256: $cert"
           if [ "${#cert}" -ne 64 ]; then
@@ -82,11 +101,21 @@ jobs:
             echo "::error::The APK is not signed with the key in the secret"
             exit 1
           fi
-          # Every release from v6.1.3 on is signed with the key of v6.1.1 and
-          # earlier, so it installs over them. Refuse to release any other key.
-          if [[ "$GITHUB_REF" == refs/tags/v* ]] && [ "$cert" != "$RELEASE_APK_CERT_SHA256" ]; then
-            echo "::error::A release APK must be signed with the project's release key ($RELEASE_APK_CERT_SHA256)"
-            exit 1
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            if [ -z "$RELEASE_APK_CERT_SHA256" ]; then
+              echo "::error::Set the ANDROID_RELEASE_CERT_SHA256 repository variable to $cert before releasing"
+              exit 1
+            fi
+            if [ "$cert" != "$(printf '%s' "$RELEASE_APK_CERT_SHA256" | tr -d ': ' | tr 'A-F' 'a-f')" ]; then
+              echo "::error::A release APK must be signed with the project's release key ($RELEASE_APK_CERT_SHA256)"
+              exit 1
+            fi
+          fi
+          # IzzyOnDroid keeps at most 30 MB per app.
+          size=$(stat -c %s dist/Hotspot-Bypass-VPN.apk)
+          echo "APK size: $size bytes ($((size / 1024 / 1024)) MB)"
+          if [ "$size" -gt $((30 * 1024 * 1024)) ]; then
+            echo "::warning::The APK is over 30 MB, the IzzyOnDroid limit"
           fi
       - name: Upload test reports
         if: failure()
