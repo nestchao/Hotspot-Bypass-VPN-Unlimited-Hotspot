@@ -100,6 +100,12 @@ MAX_BRIDGE_HEADER_BYTES = 64 * 1024
 # for its SOCKS reply. Giving up after 5 s turned slow mobile connections into
 # a vague "502 Bad Gateway" (issue #21).
 PHONE_REPLY_TIMEOUT = 20
+# How often the tunnel checks that the phone still answers, and how often while it does not.
+HEALTH_CHECK_INTERVAL = 15
+HEALTH_RETRY_INTERVAL = 5
+# Waits before each attempt to restart tun2socks. A single failed attempt used to end the
+# VPN for good, for example when the phone was briefly out of reach.
+RESTART_DELAYS = (0, 5, 15, 30)
 
 SOCKS_REPLY_TEXT = {
     1: "the phone's proxy reported a general failure",
@@ -150,6 +156,9 @@ class TunManager:
         # Bumped each time monitors start, so monitors from before a restart exit
         # instead of piling up next to the new ones.
         self._monitor_generation = 0
+        # Set whenever the health or the monitoring state changes, so the UI can wait for a
+        # change instead of polling every two seconds.
+        self.state_changed = threading.Event()
         self.backend = create_backend(log_fn, BIN_DIR)
 
     def _download(self, url):
@@ -260,6 +269,12 @@ class TunManager:
         return self._monitoring_active and (
             generation is None or generation == self._monitor_generation)
 
+    def _set_healthy(self, value):
+        changed = self._connection_healthy != value
+        self._connection_healthy = value
+        if changed:
+            self.state_changed.set()
+
     def is_healthy(self):
         return bool(self._monitoring_active and self._connection_healthy and
                     self.process and self.process.poll() is None)
@@ -272,6 +287,7 @@ class TunManager:
         self._notify_tunnel_lost()
         self._monitoring_active = False
         self._connection_healthy = False
+        self.state_changed.set()
         self.log("Restoring routes...")
         self.backend.clean_routes()
 
@@ -308,81 +324,99 @@ class TunManager:
             threading.Thread(target=_reader, args=(self.process.stderr, 'err'), daemon=True).start()
 
     def _monitor_process(self, generation=None):
-        while self._monitor_is_current(generation):
-            time.sleep(5)
-            if not self._monitor_is_current(generation):
-                break
-            if self.process:
-                exit_code = self.process.poll()
-                if exit_code is not None:
-                    self.log(f"tun2socks crashed (exit code {exit_code}), auto-restarting...")
-                    self._restart_tun2socks()
-                    return
+        # Wait on the process itself instead of checking it every 5 seconds.
+        process = self.process
+        if process is None or not self._monitor_is_current(generation):
+            return
+        exit_code = process.wait()
+        if self._monitor_is_current(generation) and process is self.process:
+            self.log(f"tun2socks crashed (exit code {exit_code}), auto-restarting...")
+            self._restart_tun2socks()
 
     def _monitor_health(self, generation=None):
         fail_count = 0
         while self._monitor_is_current(generation):
-            time.sleep(15)
+            time.sleep(HEALTH_RETRY_INTERVAL if fail_count else HEALTH_CHECK_INTERVAL)
             if not self._monitor_is_current(generation):
                 break
             try:
                 with socket.create_connection((self.phone_ip, self.phone_port), timeout=5):
                     pass
-                if fail_count > 0:
-                    self.log("Proxy connection restored")
-                fail_count = 0
-                self._connection_healthy = True
             except Exception:
                 fail_count += 1
                 if fail_count == 1:
-                    self._connection_healthy = False
-                    self.log("Proxy health check failed (1/2); stopping console sharing")
+                    self._set_healthy(False)
+                    self.log("Cannot reach the phone; waiting for it to come back. "
+                             "Stopping console sharing.")
                     try:
                         self._notify_tunnel_lost()
                     except Exception as error:
                         self.log(f"Could not stop console sharing after tunnel loss: {error}")
-                elif fail_count >= 2:
-                    self.log("Proxy unreachable, restarting tunnel...")
-                    self._connection_healthy = False
-                    self._restart_tun2socks()
-                    return
+                elif fail_count % 12 == 0:
+                    self.log(f"Still waiting for the phone at {self.phone_ip}:{self.phone_port} "
+                             "(is this PC still on its Wi-Fi Direct network?)")
+                continue
+
+            if fail_count >= 2:
+                # Restart only now that the phone answers again. Restarting while it was
+                # still out of reach failed its own check and ended the VPN for good.
+                self.log("Phone is reachable again; restarting the tunnel to drop stale connections...")
+                self._restart_tun2socks()
+                return
+            if fail_count:
+                self.log("Proxy connection restored")
+            fail_count = 0
+            self._set_healthy(True)
+
+    def _restart_once(self):
+        if self.process:
+            self.process.terminate()
+            try:
+                self.process.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                self.process.kill()
+            self.process = None
+
+        self.backend.clean_routes()
+        # Linux recreates the TUN device here; Windows is a no-op.
+        self.backend.prepare()
+        self._launch(self.backend.tun2socks_path)
+        self.log("Waiting for network adapter...")
+        if not self.backend.wait_for_adapter(self.process):
+            raise RuntimeError("VPN adapter did not reappear.")
+
+        self.backend.configure()
+        self.backend.add_routes()
+        with socket.create_connection((self.phone_ip, self.phone_port), timeout=5):
+            pass
 
     def _restart_tun2socks(self):
         if self._restarting or not self._monitoring_active:
             return
         self._restarting = True
-        self._connection_healthy = False
+        self._set_healthy(False)
         try:
             self._notify_tunnel_lost()
-            if self.process:
-                self.process.terminate()
+            for attempt, delay in enumerate(RESTART_DELAYS, 1):
+                if delay:
+                    time.sleep(delay)
+                if not self._monitoring_active:
+                    return
                 try:
-                    self.process.wait(timeout=3)
-                except subprocess.TimeoutExpired:
-                    self.process.kill()
-                self.process = None
-
-            self.backend.clean_routes()
-            if not self._monitoring_active:
+                    self._restart_once()
+                except Exception as error:
+                    self.log(f"Tunnel restart attempt {attempt}/{len(RESTART_DELAYS)} failed: {error}")
+                    continue
+                if not self._monitoring_active:
+                    return
+                self._set_healthy(True)
+                self.log("Tunnel restarted successfully")
+                self._start_monitors()
                 return
-            # Linux recreates the TUN device here; Windows is a no-op.
-            self.backend.prepare()
-            self._launch(self.backend.tun2socks_path)
-            self.log("Waiting for network adapter...")
-            if not self.backend.wait_for_adapter(self.process):
-                raise RuntimeError("VPN adapter did not reappear.")
-
-            self.backend.configure()
-            self.backend.add_routes()
-            with socket.create_connection((self.phone_ip, self.phone_port), timeout=5):
-                pass
-            self._connection_healthy = True
-            self.log("Tunnel restarted successfully")
-            self._start_monitors()
-        except Exception as error:
             self._monitoring_active = False
             self._connection_healthy = False
-            self.log(f"Tunnel restart failed: {error}")
+            self.state_changed.set()
+            self.log("Could not restart the tunnel. Press Stop, then Start to try again.")
         finally:
             self._restarting = False
 
@@ -1209,7 +1243,11 @@ class App:
     def _health_status_updater(self):
         last_healthy = None
         while self.tun_mgr and self.tun_mgr._monitoring_active:
-            time.sleep(2)
+            # Wake up when the tunnel reports a change (or every 30 s as a fallback),
+            # instead of every 2 seconds.
+            tun_mgr = self.tun_mgr
+            tun_mgr.state_changed.wait(30)
+            tun_mgr.state_changed.clear()
             if not self.tun_mgr or not self.tun_mgr._monitoring_active:
                 break
             healthy = self.tun_mgr.is_healthy()

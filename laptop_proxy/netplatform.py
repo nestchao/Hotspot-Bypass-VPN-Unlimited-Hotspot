@@ -32,6 +32,11 @@ TUN2SOCKS_BASE = (
 # SHA-256 of each tun2socks release zip. The Windows client runs as Administrator
 # and the Linux binary carries all traffic, so a download that does not match is
 # rejected instead of being run. Update these when TUN2SOCKS_VERSION changes.
+# SHA-256 of wintun-0.14.1.zip from www.wintun.net. The DLL is loaded into the elevated
+# tun2socks process, so it is checked like tun2socks itself.
+WINTUN_VERSION = "0.14.1"
+WINTUN_SHA256 = "07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51"
+
 TUN2SOCKS_SHA256 = {
     "windows-amd64": "06c71bc30e557ceab6964543bd0d68e1b9dfefa272b51a46f60171af621b5f42",
     "windows-arm64": "6205ddc22a991d9dba9457361b6d4fde7e51b4ca388fafa89fe883a8969202c0",
@@ -206,8 +211,9 @@ class WindowsNet(NetBackend):
             ),
             Dependency(
                 name="wintun.dll",
-                url="https://www.wintun.net/builds/wintun-0.14.1.zip",
+                url=f"https://www.wintun.net/builds/wintun-{WINTUN_VERSION}.zip",
                 member=f"wintun/bin/{arch}/wintun.dll",
+                sha256=WINTUN_SHA256,
             ),
         ]
 
