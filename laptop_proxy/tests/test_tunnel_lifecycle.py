@@ -81,3 +81,72 @@ def test_monitors_from_before_a_restart_exit_instead_of_piling_up(monkeypatch):
     assert probes == []
     assert tunnel._monitor_is_current(2)
     assert not tunnel._monitor_is_current(1)
+
+
+def test_tunnel_waits_for_the_phone_and_restarts_only_once_it_answers(monkeypatch):
+    tunnel = main.TunManager("192.168.49.1", 8080, 8081, lambda message: None)
+    tunnel._monitoring_active = True
+    tunnel._connection_healthy = True
+    answers = iter([False, False, False, True])
+    last_answer = []
+    restarts = []
+
+    class Connection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+    def connect(*_args, **_kwargs):
+        answer = next(answers)
+        last_answer.append(answer)
+        if not answer:
+            raise OSError("proxy unreachable")
+        return Connection()
+
+    monkeypatch.setattr(main.time, "sleep", lambda _duration: None)
+    monkeypatch.setattr(main.socket, "create_connection", connect)
+    monkeypatch.setattr(tunnel, "_restart_tun2socks",
+                        lambda: restarts.append("phone answering" if last_answer[-1] else "phone away"))
+
+    tunnel._monitor_health()
+    # No restart while the phone was out of reach, one restart when it came back.
+    assert restarts == ["phone answering"]
+    assert tunnel.state_changed.is_set()
+
+
+def test_a_failed_restart_is_retried_before_giving_up(monkeypatch):
+    messages = []
+    tunnel = main.TunManager("192.168.49.1", 8080, 8081, messages.append)
+    tunnel._monitoring_active = True
+    attempts = []
+
+    def restart_once():
+        attempts.append(1)
+        if len(attempts) < 3:
+            raise RuntimeError("phone not answering yet")
+
+    monkeypatch.setattr(main.time, "sleep", lambda _duration: None)
+    monkeypatch.setattr(tunnel, "_restart_once", restart_once)
+    monkeypatch.setattr(tunnel, "_start_monitors", lambda: None)
+
+    tunnel._restart_tun2socks()
+    assert len(attempts) == 3
+    assert tunnel._monitoring_active
+    assert tunnel._connection_healthy
+
+
+def test_the_tunnel_gives_up_after_the_last_restart_attempt(monkeypatch):
+    tunnel = main.TunManager("192.168.49.1", 8080, 8081, lambda message: None)
+    tunnel._monitoring_active = True
+
+    def restart_once():
+        raise RuntimeError("still down")
+
+    monkeypatch.setattr(main.time, "sleep", lambda _duration: None)
+    monkeypatch.setattr(tunnel, "_restart_once", restart_once)
+
+    tunnel._restart_tun2socks()
+    assert not tunnel._monitoring_active
+    assert tunnel.state_changed.is_set()

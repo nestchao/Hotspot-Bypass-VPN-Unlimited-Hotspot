@@ -167,6 +167,13 @@ def test_every_tun2socks_download_is_pinned():
             assert len(tun2socks.sha256) == 64, (backend.name, arch)
 
 
+def test_every_windows_download_is_pinned():
+    backend = netplatform.WindowsNet(lambda _message: None, "/tmp/bin")
+    for arch in ("amd64", "arm64"):
+        for dependency in backend.dependencies(arch):
+            assert len(dependency.sha256) == 64, (dependency.name, arch)
+
+
 def test_a_download_with_the_wrong_checksum_is_not_installed(tmp_path):
     backend = netplatform.LinuxNet(lambda _message: None, str(tmp_path))
 

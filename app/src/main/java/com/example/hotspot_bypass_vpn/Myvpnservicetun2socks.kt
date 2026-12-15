@@ -19,27 +19,34 @@ class MyVpnServiceTun2Socks : VpnService() {
     private var vpnInterface: ParcelFileDescriptor? = null
     private var proxyIp = ""
     private var proxyPort = 0
-    private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
+    @Volatile private var connectThread: Thread? = null
+    @Volatile private var monitorThread: Thread? = null
+    // Bumped on every start, so a thread left over from a previous start (for example after
+    // RECONNECT VPN) cannot set up a second tunnel.
+    @Volatile private var runId = 0
 
     companion object {
         const val ACTION_STOP = "com.example.hotspot_bypass_vpn.STOP"
         var isServiceRunning = false // ADD THIS
+
+        private const val NOTIFICATION_ID = 1
+        private const val ERROR_NOTIFICATION_ID = 11
+        // Same value for the VPN interface and tun2socks (they were 1350 and 1420).
+        private const val VPN_MTU = 1350
+        // How long to keep trying to reach the host before giving up, e.g. after a reboot while
+        // the phone has not joined the host's Wi-Fi yet.
+        private const val HOST_WAIT_MS = 120_000L
+        private const val HOST_RETRY_MS = 3_000L
+        private const val HEALTH_CHECK_INTERVAL_MS = 30_000L
     }
 
     override fun onCreate() {
         super.onCreate()
-        acquireLocks()
-    }
-
-    private fun acquireLocks() {
-        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BypassVPN::VpnWakeLock")
-        wakeLock?.acquire()
-
-        val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-        wifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "BypassVPN::VpnWifiLock")
-        wifiLock?.acquire()
+        // No CPU wake lock: the tunnel does not need the CPU awake while the screen is off, and
+        // apps that do work in the background hold their own wake locks. The Wi-Fi lock keeps
+        // latency low while the phone is in use.
+        wifiLock = createWifiLock(this, "BypassVPN::VpnWifiLock").apply { acquire() }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -80,20 +87,86 @@ class MyVpnServiceTun2Socks : VpnService() {
         }
 
         startForegroundNotification()
+        getSystemService(NotificationManager::class.java).cancel(ERROR_NOTIFICATION_ID)
 
-        thread(name = "ProxyTest") {
-            if (DebugUtils.testProxyConnection(proxyIp, proxyPort)) {
-                startVpnWithTun2Socks()
-            } else {
-                updateNotification("Error: Cannot reach proxy at $proxyIp:$proxyPort")
-                stopSelf()
-            }
-        }
+        val currentRun = ++runId
+        connectThread = thread(name = "VpnConnect") { connectWhenHostReachable(currentRun) }
 
         return START_STICKY
     }
 
+    private fun isCurrentRun(run: Int) = isServiceRunning && run == runId
+
+    // Waits for the host instead of giving up after one try: after a reboot or a restart from
+    // the recent-apps screen, the phone often has not joined the host's Wi-Fi yet.
+    private fun connectWhenHostReachable(run: Int) {
+        val deadline = SystemClock.elapsedRealtime() + HOST_WAIT_MS
+        while (isCurrentRun(run)) {
+            if (DebugUtils.testProxyConnection(proxyIp, proxyPort)) {
+                if (!isCurrentRun(run)) return
+                if (startVpnWithTun2Socks(run)) startHealthMonitor(run)
+                return
+            }
+            if (!isCurrentRun(run)) return
+            if (SystemClock.elapsedRealtime() >= deadline) {
+                failAndStop(
+                    "Cannot reach the host at $proxyIp:$proxyPort. Check that this phone is " +
+                        "connected to the host's Wi-Fi network and that sharing is on, then start the VPN again."
+                )
+                return
+            }
+            updateNotification("Waiting for host $proxyIp:$proxyPort... Join the host's Wi-Fi network.")
+            try {
+                Thread.sleep(HOST_RETRY_MS)
+            } catch (_: InterruptedException) {
+                return
+            }
+        }
+    }
+
+    // Checks the host every 30 s and shows in the notification when it cannot be reached, so
+    // a dead connection is visible. tun2socks opens a new connection to the host for each
+    // app connection, so traffic resumes on its own once the host is back. The sleeping
+    // thread does not keep the phone awake.
+    private fun startHealthMonitor(run: Int) {
+        monitorThread = thread(name = "VpnHealth", isDaemon = true) {
+            var failures = 0
+            var showingProblem = false
+            while (isCurrentRun(run)) {
+                try {
+                    Thread.sleep(HEALTH_CHECK_INTERVAL_MS)
+                } catch (_: InterruptedException) {
+                    return@thread
+                }
+                if (!isCurrentRun(run)) return@thread
+                if (DebugUtils.testProxyConnection(proxyIp, proxyPort)) {
+                    failures = 0
+                    if (showingProblem) {
+                        showingProblem = false
+                        updateNotification("✓ VPN Active - Connected to $proxyIp:$proxyPort")
+                    }
+                } else if (++failures >= 2 && !showingProblem) {
+                    showingProblem = true
+                    updateNotification("⚠ Host $proxyIp:$proxyPort not reachable. Check the Wi-Fi connection.")
+                }
+            }
+        }
+    }
+
+    private fun failAndStop(reason: String) {
+        if (!isServiceRunning) return
+        DebugUtils.error("Stopping VPN: $reason")
+        postServiceErrorNotification(this, ERROR_NOTIFICATION_ID, "VPN stopped", reason)
+        isServiceRunning = false
+        getSharedPreferences("bypass_vpn_prefs", Context.MODE_PRIVATE).edit()
+            .putBoolean("vpn_is_running_flag", false)
+            .apply()
+        shutdownService()
+    }
+
     private fun shutdownService() {
+        stopWorkerThreads()
+
         // 1. Close the interface first to drop the system VPN route
         try {
             vpnInterface?.close()
@@ -112,7 +185,8 @@ class MyVpnServiceTun2Socks : VpnService() {
         DebugUtils.log("Service shutdown sequence complete")
     }
 
-    private fun startVpnWithTun2Socks() {
+    /** Returns true when the tunnel and tun2socks are both up. */
+    private fun startVpnWithTun2Socks(run: Int): Boolean {
         try {
             vpnInterface?.close()
             vpnInterface = null
@@ -121,7 +195,7 @@ class MyVpnServiceTun2Socks : VpnService() {
             DebugUtils.log("Setting up VPN interface...")
 
             val builder = Builder()
-                .setMtu(1350) // LOWER MTU: 1350 is the "sweet spot" for gaming over proxies
+                .setMtu(VPN_MTU) // LOWER MTU: 1350 is the "sweet spot" for gaming over proxies
                 .addAddress("10.0.0.2", 24)
                 .addRoute("0.0.0.0", 0) // Route EVERYTHING
                 // .addRoute("::", 0) // Uncomment if you want to block IPv6 leaks
@@ -131,13 +205,12 @@ class MyVpnServiceTun2Socks : VpnService() {
                 .setSession("Hotspot Bypass VPN")
                 .setBlocking(true) // Crucial for gaming stability
 
+            if (!isCurrentRun(run)) return false
             vpnInterface = builder.establish()
 
             if (vpnInterface == null) {
-                DebugUtils.error("Failed to establish VPN interface")
-                updateNotification("Error: VPN interface creation failed")
-                stopSelf()
-                return
+                failAndStop("Android did not allow the VPN. Open the app and tap START VPN to approve it.")
+                return false
             }
 
             val fd = vpnInterface!!.fd
@@ -145,18 +218,18 @@ class MyVpnServiceTun2Socks : VpnService() {
 
             updateNotification("VPN Active - Routing through tun2socks")
 
-            startTun2Socks(fd)
+            return startTun2Socks(fd)
 
         } catch (e: Exception) {
             DebugUtils.error("Failed to start VPN", e)
-            updateNotification("Error: ${e.message}")
-            stopSelf()
+            failAndStop("Could not start the VPN: ${e.message}")
+            return false
         }
     }
 
     // Runs on the proxy-check thread. Nothing has to wait here after Engine.start(): the old
     // version kept an extra thread waking every 500 ms for as long as the VPN was up.
-    private fun startTun2Socks(fd: Int) {
+    private fun startTun2Socks(fd: Int): Boolean {
         try {
             val socksProxy = "socks5://$proxyIp:$proxyPort"
 
@@ -169,8 +242,9 @@ class MyVpnServiceTun2Socks : VpnService() {
             // Note: The device must be "fd://<number>" for Android
             key.setDevice("fd://$fd")
             key.setProxy(socksProxy)
-            key.setMTU(1420L)
-            key.setLogLevel("info")
+            key.setMTU(VPN_MTU.toLong())
+            // "info" logged every connection; warnings and errors are enough.
+            key.setLogLevel("warn")
 
             // Optional: Some versions allow setting DNS here,
             // but often it's handled by the VPN Builder routes
@@ -182,9 +256,12 @@ class MyVpnServiceTun2Socks : VpnService() {
 
             DebugUtils.log("✓ tun2socks started successfully!")
             updateNotification("✓ VPN Active - Connected to $proxyIp:$proxyPort")
+            return true
         } catch (e: Exception) {
+            // Without the engine the VPN interface would swallow all traffic: stop instead.
             DebugUtils.error("tun2socks error", e)
-            updateNotification("Error: ${e.message}")
+            failAndStop("tun2socks failed to start: ${e.message}")
+            return false
         }
     }
 
@@ -201,9 +278,9 @@ class MyVpnServiceTun2Socks : VpnService() {
         val notification = buildNotification("Initializing tun2socks...")
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
-            startForeground(1, notification)
+            startForeground(NOTIFICATION_ID, notification)
         }
     }
 
@@ -229,7 +306,7 @@ class MyVpnServiceTun2Socks : VpnService() {
     private fun updateNotification(message: String) {
         // Once the service has begun stopping, do not put the notification back.
         if (!isServiceRunning) return
-        getSystemService(NotificationManager::class.java).notify(1, buildNotification(message))
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification(message))
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -253,7 +330,7 @@ class MyVpnServiceTun2Socks : VpnService() {
         val prefs = getSharedPreferences("bypass_vpn_prefs", Context.MODE_PRIVATE)
         prefs.edit().putBoolean("vpn_is_running_flag", false).apply()
 
-        wakeLock?.let { if (it.isHeld) it.release() }
+        stopWorkerThreads()
         wifiLock?.let { if (it.isHeld) it.release() }
 
         try {
@@ -273,7 +350,7 @@ class MyVpnServiceTun2Socks : VpnService() {
 
         stopForeground(true)
         val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        notificationManager.cancel(1)
+        notificationManager.cancel(NOTIFICATION_ID)
 
         DebugUtils.log("VPN Service fully destroyed")
 
@@ -281,8 +358,23 @@ class MyVpnServiceTun2Socks : VpnService() {
     }
 
 
+    private fun stopWorkerThreads() {
+        connectThread?.interrupt()
+        monitorThread?.interrupt()
+        connectThread = null
+        monitorThread = null
+    }
+
     override fun onRevoke() {
         DebugUtils.log("VPN Permission revoked by system")
+        // Another VPN took over or the user turned this one off in Settings: do not bring it
+        // back after a reboot.
+        isServiceRunning = false
+        getSharedPreferences("bypass_vpn_prefs", Context.MODE_PRIVATE).edit()
+            .putBoolean("vpn_is_running_flag", false)
+            .putBoolean("vpn_was_running", false)
+            .apply()
+        stopWorkerThreads()
         stopSelf()
         super.onRevoke()
     }
