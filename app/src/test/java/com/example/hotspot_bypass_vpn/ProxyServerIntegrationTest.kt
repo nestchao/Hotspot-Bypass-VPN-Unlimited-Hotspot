@@ -125,6 +125,60 @@ class ProxyServerIntegrationTest {
     }
 
     @Test
+    fun udpAssociationUsesOneSourcePortForAllTargetsAndAcceptsRepliesFromOtherPeers() {
+        val proxy = startProxy(coreThreads = 1, maxThreads = 4, perClient = 4)
+        val association = openUdpAssociation(proxy.localPort()).also { resources.add(it) }
+        val client = DatagramSocket().apply { soTimeout = 2_000 }.also { resources.add(it) }
+        val loopback = InetAddress.getByName("127.0.0.1")
+        val peerA = DatagramSocket(0).apply { soTimeout = 2_000 }.also { resources.add(it) }
+        val peerB = DatagramSocket(0).apply { soTimeout = 2_000 }.also { resources.add(it) }
+
+        fun sendVia(target: DatagramSocket, value: String): DatagramPacket {
+            val request = Socks5Parser.buildUdpHeader(loopback, target.localPort) + value.toByteArray()
+            client.send(DatagramPacket(request, request.size, loopback, association.relayPort))
+            val received = DatagramPacket(ByteArray(1024), 1024)
+            target.receive(received)
+            assertEquals(value, String(received.data, 0, received.length))
+            return received
+        }
+
+        val seenByA = sendVia(peerA, "to-a")
+        val seenByB = sendVia(peerB, "to-b")
+        assertEquals("Each target saw a different source port", seenByA.port, seenByB.port)
+
+        // A third peer the client never sent to can reach it through the same mapping.
+        val peerC = DatagramSocket(0).also { resources.add(it) }
+        val unsolicited = "from-c".toByteArray()
+        peerC.send(DatagramPacket(unsolicited, unsolicited.size, seenByA.address, seenByA.port))
+        val response = DatagramPacket(ByteArray(1024), 1024)
+        client.receive(response)
+        val header = Socks5Parser.parseUdpHeader(response.data, response.length)
+        assertTrue(header != null)
+        assertEquals(peerC.localPort, header!!.targetPort)
+        assertArrayEquals(unsolicited, response.data.copyOfRange(header.headerLength, response.length))
+    }
+
+    @Test
+    fun activityListenerReportsFirstConnectionAndLastDisconnect() {
+        val echo = TcpEchoServer().also { resources.add(it) }
+        val proxy = startProxy(coreThreads = 1, maxThreads = 4, perClient = 4)
+        val calls = java.util.concurrent.atomic.AtomicInteger(0)
+        proxy.onActivityChanged = { calls.incrementAndGet() }
+
+        val first = openTcpTunnel(proxy.localPort(), echo.port)
+        assertTrue(awaitCondition { calls.get() == 1 })
+        assertEquals(1, proxy.activeConnectionCount())
+        val second = openTcpTunnel(proxy.localPort(), echo.port)
+        assertEcho(second, "second")
+        assertEquals(1, calls.get())
+
+        first.close()
+        second.close()
+        assertTrue(awaitCondition { proxy.activeConnectionCount() == 0 })
+        assertTrue(awaitCondition { calls.get() == 2 })
+    }
+
+    @Test
     fun shutdownClosesActiveTcpAndUdpConnections() {
         val echo = TcpEchoServer().also { resources.add(it) }
         val udpEcho = UdpEchoServer().also { resources.add(it) }
@@ -156,7 +210,6 @@ class ProxyServerIntegrationTest {
                 handshakeTimeoutMs = 2_000,
                 socketPollIntervalMs = 100,
                 tcpIdleTimeoutMs = 2_000,
-                udpTargetTimeoutMs = 500,
                 udpIdleTimeoutMs = 2_000,
                 udpCleanupIntervalMs = 100
             )
