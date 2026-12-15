@@ -1,0 +1,93 @@
+<resources>
+    <!-- 使用指南 -->
+    <string name="guide_title">使用指南</string>
+    <string name="guide_open">打开使用指南</string>
+    <string name="guide_back">返回</string>
+    <string name="guide_heading">怎么使用这个应用</string>
+    <string name="guide_intro">一部手机分享它的移动数据（主机），其他设备加入这部手机的 Wi-Fi Direct 网络，再通过 VPN 让流量经过它上网。先设置主机，再逐个连接设备。</string>
+
+    <string name="guide_before_title">需要准备什么</string>
+    <string-array name="guide_before_items">
+        <item>一部有移动数据的主机手机，安装本应用（Android 7 或以上）。</item>
+        <item>连接另一部 Android 手机：同样安装本应用。</item>
+        <item>连接电脑：从项目下载页面安装 Windows 或 Linux 客户端。</item>
+        <item>连接游戏主机或电视：需要一台已经连上的 Windows 电脑。</item>
+    </string-array>
+
+    <string name="guide_host_title">1. 设置主机手机</string>
+    <string name="guide_host_who">在有移动数据的那部手机上操作。</string>
+    <string-array name="guide_host_steps">
+        <item>打开移动数据和 Wi-Fi。</item>
+        <item>打开 Share (Host) 页。打游戏选 5 GHz，延迟更低；设备离得远选 2.4 GHz。</item>
+        <item>点 START SERVICE。允许位置、附近设备和通知权限，并允许应用忽略电池优化，这样锁屏后也能继续运行。</item>
+        <item>主机屏幕会显示每个客户端需要的信息。点旁边的复制按钮即可复制。</item>
+    </string-array>
+    <string name="guide_host_tip">小米、华为、OnePlus 等手机会关闭后台应用。请把本应用加入自启动或受保护应用，并在最近任务里锁定它。</string>
+    <string name="guide_details_title">连接信息（当前设置）</string>
+    <string name="guide_label_ssid">Wi-Fi 名称 (SSID)</string>
+    <string name="guide_label_password">密码</string>
+    <string name="guide_label_ip">代理 IP</string>
+    <string name="guide_label_port">端口</string>
+    <string name="guide_copy">复制%1$s</string>
+
+    <string name="guide_client_title">2. 连接另一部 Android 手机</string>
+    <string name="guide_client_who">在需要上网的那部手机上操作，它也安装本应用。</string>
+    <string-array name="guide_client_steps">
+        <item>在 Android 的 Wi-Fi 设置里，用主机上显示的名称和密码加入主机的网络。</item>
+        <item>打开本应用，进入 Connect (Client) 页，填写主机 IP 192.168.49.1 和端口 8080。</item>
+        <item>点 START VPN，并允许 Android 的 VPN 请求。状态栏出现钥匙图标就表示已连接。</item>
+    </string-array>
+    <string name="guide_client_tip">如果打不开网页，在 Android 设置的“网络 → 私人 DNS”里设为关闭或自动，然后点 RECONNECT VPN。</string>
+
+    <string name="guide_laptop_title">3. 连接 Windows 或 Linux 电脑</string>
+    <string name="guide_laptop_who">从项目下载页面安装电脑客户端，需要管理员权限。</string>
+    <string-array name="guide_laptop_steps">
+        <item>在电脑的 Wi-Fi 列表里加入主机的网络。</item>
+        <item>打开客户端，确认 Phone IP Address 是 192.168.49.1，SOCKS5 Port 是 8080。</item>
+        <item>点 Connect VPN，等它显示 Connected。第一次运行会下载几个辅助文件。</item>
+    </string-array>
+    <string name="guide_laptop_tip">部分电脑的无线网卡无法加入 Wi-Fi Direct 网络。如果你的不行，可以试试 USB 无线网卡。</string>
+
+    <string name="guide_console_title">4. 连接游戏主机或电视</string>
+    <string name="guide_console_who">游戏主机和电视无法运行 VPN 应用，所以要通过一台已连接的 Windows 电脑上网。</string>
+    <string-array name="guide_console_steps">
+        <item>在已连接的 Windows 电脑上打开 Share with consoles &amp; devices，选择 Wi-Fi Hotspot 或 Ethernet Cable，然后点 Start Sharing Network。</item>
+        <item>在游戏主机上加入这个热点，或插上网线。IP 和 DNS 保持自动，代理设为不使用。</item>
+    </string-array>
+
+    <string name="guide_settings_title">修改 Wi-Fi 名称或密码</string>
+    <string-array name="guide_settings_steps">
+        <item>点右上角的齿轮图标。</item>
+        <item>输入新的 Wi-Fi 名称和密码，点 SAVE。如果正在分享，会用新信息重新开启。</item>
+        <item>之后客户端需要用新密码重新加入。</item>
+    </string-array>
+
+    <string name="guide_trouble_title">遇到问题时</string>
+    <string-array name="guide_trouble_problems">
+        <item>锁屏后分享就停止</item>
+        <item>其他设备搜不到网络</item>
+        <item>VPN 已连接但打不开网页</item>
+        <item>速度慢、卡顿或经常断开</item>
+        <item>某一页的按钮是灰色的</item>
+        <item>需要更多信息</item>
+    </string-array>
+    <string-array name="guide_trouble_fixes">
+        <item>允许应用忽略电池优化，并把它加入自启动。</item>
+        <item>关闭再打开 Wi-Fi，然后重新点 START SERVICE。设备保持在约 30 到 50 米内。</item>
+        <item>在客户端手机上把私人 DNS 设为关闭或自动，然后点 RECONNECT VPN。</item>
+        <item>改用 5 GHz，让设备靠近一些，并确认主机仍在分享。</item>
+        <item>一部手机只能分享或连接其中一种，请先停止另一种模式。</item>
+        <item>点主页面底部的 Show Debug Logs。</item>
+    </string-array>
+
+    <string name="guide_online_button">在网上查看完整指南</string>
+    <string name="guide_online_url">https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/zh/guide/</string>
+
+    <!-- 主界面的后台运行提示 -->
+    <string name="bg_tip_title">让应用保持后台运行</string>
+    <string name="bg_tip_body">部分手机会在后台关闭应用，导致息屏后共享或 VPN 断开。请打开电池设置，选择“无限制”（或“不限制”）。小米、华为、OPPO、vivo 等手机还需要在应用设置里打开“自启动”，并在最近任务里锁定本应用。</string>
+    <string name="bg_tip_battery">电池设置</string>
+    <string name="bg_tip_app_info">应用设置</string>
+    <string name="bg_tip_dismiss">不再显示</string>
+    <string name="wifi_off_message">请先打开 Wi-Fi，共享和 VPN 都需要它。</string>
+</resources>

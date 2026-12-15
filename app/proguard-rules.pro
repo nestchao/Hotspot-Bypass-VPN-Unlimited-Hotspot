@@ -19,3 +19,11 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+# tun2socks (gomobile): the native library calls these classes through JNI,
+# so R8 must keep them as they are. The AAR ships the same rules; they are
+# repeated here so the app does not depend on that.
+-keep class go.** { *; }
+-keep class engine.** { *; }
+
+# Keep line numbers so crash reports from the minified release can be read.
+-keepattributes SourceFile,LineNumberTable

@@ -172,7 +172,19 @@ bash packaging/linux/build_linux.sh   # optional: AppImage + .deb (VERSION=x.y.z
 ./gradlew testDebugUnitTest                         # Android unit tests (JDK 17+)
 cd laptop_proxy && python -m pytest                 # desktop client tests
 ```
-Every pull request runs both on GitHub Actions in `release-desktop.yml`: the Android tests and APK, and the desktop tests and packages for Windows and Linux (x64 and ARM64). Pushing a tag like `v6.1.2` also publishes a release, with the notes from `.github/release-notes/<tag>.md`. A release needs the `ANDROID_DEBUG_KEYSTORE_BASE64` secret: the APK must be signed with the same key as earlier releases so it installs over the old app, and the build fails otherwise.
+Every pull request runs both on GitHub Actions in `release-desktop.yml`: the Android tests and release APK, and the desktop tests and packages for Windows and Linux (x64 and ARM64). Pushing a tag like `v6.2.0` also publishes a release, with the notes from `.github/release-notes/<tag>.md`.
+
+A release is signed with the project's release key, so each new APK installs over the last one. It needs these repository secrets: `ANDROID_RELEASE_KEYSTORE_BASE64` (the keystore file, base64), `ANDROID_RELEASE_KEYSTORE_PASSWORD`, `ANDROID_RELEASE_KEY_ALIAS` and, if the key has its own password, `ANDROID_RELEASE_KEY_PASSWORD`. The repository variable `ANDROID_RELEASE_CERT_SHA256` holds the key's certificate fingerprint, and a release signed with any other key fails. To make a key:
+```bash
+keytool -genkeypair -v -keystore release.keystore -alias hotspotbypass -keyalg RSA -keysize 4096 -validity 10000
+base64 -w0 release.keystore   # paste the output into ANDROID_RELEASE_KEYSTORE_BASE64
+keytool -list -v -keystore release.keystore -alias hotspotbypass | grep SHA256   # ANDROID_RELEASE_CERT_SHA256
+```
+Keep `release.keystore` and its password backed up somewhere safe and out of the repository: without them no later APK can update the app.
+
+**App stores**
+
+The Android app's ID is `io.github.nestchao.hotspotbypass` (it was `com.example.hotspot_bypass_vpn` up to v6.1.3). The store listing (descriptions in English and Chinese, screenshots and changelogs) is in `fastlane/metadata/android/`, where IzzyOnDroid and F-Droid read it. Each release needs `fastlane/metadata/android/<language>/changelogs/<versionCode>.txt`.
 
 **Website** (Astro)
 ```bash

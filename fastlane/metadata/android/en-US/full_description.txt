@@ -1,0 +1,25 @@
+Hotspot Bypass VPN shares your phone's mobile data with other devices without using Android's built-in hotspot. The host phone opens a Wi-Fi Direct network and runs a small SOCKS5 proxy on it, so traffic from the other devices leaves the phone as the phone's own traffic. On many plans this means shared data counts against your normal phone data instead of a separate hotspot allowance.
+
+<b>Two modes in one app</b>
+<ul>
+<li><b>Share (Host):</b> on the phone with mobile data. Starts the Wi-Fi Direct network and the proxy, and keeps running with the screen off.</li>
+<li><b>Connect (Client):</b> on another Android phone. Joins the network and routes every app through the host with a local VPN (tun2socks), including UDP for games and voice calls.</li>
+</ul>
+
+<b>Features</b>
+<ul>
+<li>No root and no account.</li>
+<li>2.4 GHz or 5 GHz Wi-Fi Direct, with your own network name and password.</li>
+<li>TCP and UDP, with limits per device so one busy client cannot take every connection.</li>
+<li>Free Windows and Linux clients turn a laptop into a full VPN client too (see the project website).</li>
+</ul>
+
+<b>Good to know</b>
+<ul>
+<li>Shared traffic uses your phone plan's data, so your plan's own limits still apply.</li>
+<li>Whether your carrier can tell the traffic apart from tethering depends on the carrier. No app can promise it works on every network.</li>
+<li>The Connect mode uses Android's VPN permission only to send traffic to the host phone. Nothing is sent anywhere else.</li>
+<li>Change the default Wi-Fi password in Settings before sharing in a public place.</li>
+</ul>
+
+Open source under the MIT license.

@@ -1,0 +1,3 @@
+应用 ID 改为 io.github.nestchao.hotspotbypass，并换了新的签名密钥，以便上架 IzzyOnDroid。安装这个版本前请先卸载旧的 Hotspot Bypass VPN，应用内的设置会重置。
+APK 现在是体积更小、不可调试的正式版构建。
+新增应用内使用指南（顶部的 ? 按钮），支持中文和英文。

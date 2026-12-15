@@ -4,9 +4,10 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// The released APKs are signed with the project's own key. The release
-// workflow decodes it to a file and sets ANDROID_KEYSTORE_PATH. Without it,
-// the debug build uses this computer's own debug key, as before.
+// The released APKs are signed with the project's release key. The release
+// workflow decodes it to a file and sets ANDROID_KEYSTORE_PATH, the passwords
+// and the alias. Without it, both builds use this computer's debug key, so a
+// local or pull request build can still be installed for testing.
 val projectKeystore: String? = System.getenv("ANDROID_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
 
 android {
@@ -14,11 +15,14 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.example.hotspot_bypass_vpn"
+        // Changed from com.example.hotspot_bypass_vpn in 6.2.0: app stores such
+        // as IzzyOnDroid and F-Droid need an ID of the project's own. The
+        // Kotlin package (namespace) stays the same.
+        applicationId = "io.github.nestchao.hotspotbypass"
         minSdk = 24
         targetSdk = 35
-        versionCode = 4
-        versionName = "6.1.3"
+        versionCode = 5
+        versionName = "6.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -31,9 +35,11 @@ android {
         if (projectKeystore != null) {
             create("project") {
                 storeFile = file(projectKeystore)
-                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: "android"
-                keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: "androiddebugkey"
-                keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: "android"
+                val storePass = System.getenv("ANDROID_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() } ?: "android"
+                storePassword = storePass
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "androiddebugkey"
+                // A PKCS12 keystore (keytool's default) uses one password for both.
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")?.takeIf { it.isNotBlank() } ?: storePass
             }
         }
     }
@@ -45,7 +51,15 @@ android {
             }
         }
         release {
-            isMinifyEnabled = false
+            // The published APK. Not debuggable, and R8 removes unused code
+            // (most of material-icons-extended), which keeps the APK small.
+            signingConfig = if (projectKeystore != null) {
+                signingConfigs.getByName("project")
+            } else {
+                signingConfigs.getByName("debug")
+            }
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -64,6 +78,21 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    packaging {
+        jniLibs {
+            // Store tun2socks (about 12 MB per CPU type) compressed in the APK.
+            // Uncompressed, the four copies alone made the APK over 48 MB.
+            useLegacyPackaging = true
+        }
+    }
+
+    dependenciesInfo {
+        // Leave out the dependency block that only Google Play can read;
+        // IzzyOnDroid and F-Droid ask apps not to include it.
+        includeInApk = false
+        includeInBundle = false
     }
 }
 

@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -50,6 +51,7 @@ import android.os.PowerManager
 import kotlin.concurrent.thread
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
@@ -124,6 +126,8 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
     private var selectedBand = mutableIntStateOf(1)
     private var selectedTab = mutableIntStateOf(0)
     private var showSettings = mutableStateOf(false)
+    private var showGuide = mutableStateOf(false)
+    private var showBackgroundTip = mutableStateOf(false)
 
     // --- CRITICAL STATES ---
     private var isHostRunning = mutableStateOf(false)
@@ -142,6 +146,13 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
 
         // Load saved band preference
         selectedBand.intValue = getSharedPreferences("bypass_vpn_prefs", Context.MODE_PRIVATE).getInt("selected_band", 1)
+
+        // Open the user guide once, on the first launch.
+        val prefs = getSharedPreferences("bypass_vpn_prefs", Context.MODE_PRIVATE)
+        if (savedInstanceState == null && !prefs.getBoolean("guide_seen", false)) {
+            showGuide.value = true
+            prefs.edit().putBoolean("guide_seen", true).apply()
+        }
 
         checkPermissions()
 
@@ -163,9 +174,25 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     fun MainScreen() {
+        BackHandler(enabled = showGuide.value || showSettings.value) {
+            if (showGuide.value) showGuide.value = false else showSettings.value = false
+        }
         Scaffold(
             topBar = {
-                if (showSettings.value) {
+                if (showGuide.value) {
+                    CenterAlignedTopAppBar(
+                        title = { Text(stringResource(R.string.guide_title), fontWeight = FontWeight.Black, fontSize = 18.sp) },
+                        navigationIcon = {
+                            IconButton(onClick = { showGuide.value = false }) {
+                                Icon(Icons.Default.ArrowBack, contentDescription = stringResource(R.string.guide_back))
+                            }
+                        },
+                        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.background,
+                            titleContentColor = MaterialTheme.colorScheme.primary
+                        )
+                    )
+                } else if (showSettings.value) {
                     CenterAlignedTopAppBar(
                         title = { Text("Settings", fontWeight = FontWeight.Black, fontSize = 18.sp) },
                         navigationIcon = {
@@ -203,6 +230,9 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
                             }
                         },
                         actions = {
+                            IconButton(onClick = { showGuide.value = true }) {
+                                Icon(Icons.Default.HelpOutline, contentDescription = stringResource(R.string.guide_open))
+                            }
                             IconButton(onClick = { showSettings.value = true }) {
                                 Icon(Icons.Default.Settings, contentDescription = "Settings")
                             }
@@ -216,7 +246,9 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
             }
         ) { padding ->
             Column(modifier = Modifier.padding(padding)) {
-                if (showSettings.value) {
+                if (showGuide.value) {
+                    UserGuideScreen()
+                } else if (showSettings.value) {
                     SettingsScreen()
                 } else {
                 TabRow(
@@ -397,6 +429,10 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
         ))
         Spacer(modifier = Modifier.height(16.dp))
 
+        if (showBackgroundTip.value) {
+            BackgroundTipCard()
+        }
+
         if (isClientRunning.value) {
             ConflictCard(message = "VPN Client is currently active. You cannot share while connected to another proxy.")
         }
@@ -529,6 +565,10 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
         ))
         Spacer(modifier = Modifier.height(16.dp))
 
+        if (showBackgroundTip.value) {
+            BackgroundTipCard()
+        }
+
         if (isHostRunning.value) {
             ConflictCard(message = "Hotspot Sharing is currently active. You cannot start a VPN while sharing your own connection.")
         }
@@ -634,6 +674,55 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
             runOnUiThread {
                 startVpnService(clientIp.value, clientPort.value.toIntOrNull() ?: 8080)
                 logState.add("VPN reconnected")
+            }
+        }
+    }
+
+    // Dismissible hint about battery and autostart settings. It never blocks starting a service:
+    // on MIUI/HyperOS and some other skins, "No restrictions" in the vendor's battery screen does not
+    // put the app on Android's battery-optimization whitelist, so the system check can stay false.
+    @Composable
+    fun BackgroundTipCard() {
+        Card(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.BatteryAlert, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        stringResource(R.string.bg_tip_title),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = { dismissBackgroundTip() }, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = stringResource(R.string.bg_tip_dismiss),
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    stringResource(R.string.bg_tip_body),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { openAppDetailsSettings() }) {
+                        Text(stringResource(R.string.bg_tip_app_info))
+                    }
+                    TextButton(onClick = { requestIgnoreBatteryOptimizations() }) {
+                        Text(stringResource(R.string.bg_tip_battery))
+                    }
+                }
             }
         }
     }
@@ -793,10 +882,6 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
 
     private fun handleStartHost() {
         if (checkHardwareStatus()) {
-            if (!isIgnoringBatteryOptimizations()) {
-                requestIgnoreBatteryOptimizations()
-                return
-            }
             val intent = Intent(this, HostService::class.java).apply { putExtra("WIFI_BAND", selectedBand.intValue) }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 startForegroundService(intent)
@@ -806,6 +891,7 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
             isHostRunning.value = true
             logState.add("Starting Host Service...")
             saveServiceState(hostRunning = true)
+            promptBatteryOptimizationOnce()
         }
     }
 
@@ -829,10 +915,6 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
             return
         }
         if (checkHardwareStatus()) {
-            if (!isIgnoringBatteryOptimizations()) {
-                requestIgnoreBatteryOptimizations()
-                return
-            }
             if (getPrivateDnsMode() == "hostname") {
                 Toast.makeText(this, "Disable Private DNS first!", Toast.LENGTH_LONG).show()
                 navigateToPrivateDnsSettings()
@@ -867,6 +949,8 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
 
         // FIX: Use vpnRunning instead of hostRunning
         saveServiceState(vpnRunning = true)
+        // Runs after Android's VPN consent dialog, so the two screens do not open on top of each other.
+        promptBatteryOptimizationOnce()
     }
 
     override fun onConnectionInfoAvailable(info: WifiP2pInfo?) {
@@ -902,7 +986,19 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
     private fun checkHardwareStatus(): Boolean {
         val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
         if (!wifiManager.isWifiEnabled) {
-            startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+            // Say why instead of jumping to Settings without a word. On Android 10+ the Wi-Fi panel
+            // opens on top of the app, so the user stays here and can tap START again.
+            Toast.makeText(this, getString(R.string.wifi_off_message), Toast.LENGTH_LONG).show()
+            val panel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                Intent(Settings.Panel.ACTION_WIFI)
+            } else {
+                Intent(Settings.ACTION_WIFI_SETTINGS)
+            }
+            try {
+                startActivity(panel)
+            } catch (e: ActivityNotFoundException) {
+                logState.add("Could not open Wi-Fi settings: ${e.message}")
+            }
             return false
         }
         return true
@@ -915,11 +1011,55 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
         } else true
     }
 
+    // Asks once, after a service has started, and never stops the service from starting.
+    // Afterwards the user can reach the same screen from the tip card.
+    private fun promptBatteryOptimizationOnce() {
+        val prefs = getSharedPreferences("bypass_vpn_prefs", Context.MODE_PRIVATE)
+        if (isIgnoringBatteryOptimizations() || prefs.getBoolean("battery_prompt_shown", false)) return
+        prefs.edit().putBoolean("battery_prompt_shown", true).apply()
+        requestIgnoreBatteryOptimizations()
+    }
+
     private fun requestIgnoreBatteryOptimizations() {
-        val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            openAppDetailsSettings()
+            return
+        }
+        val request = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
             data = Uri.parse("package:$packageName")
         }
-        startActivity(intent)
+        try {
+            startActivity(request)
+        } catch (e: Exception) {
+            // Some ROMs have no handler for the direct request; fall back to the full list.
+            try {
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            } catch (e2: Exception) {
+                openAppDetailsSettings()
+            }
+        }
+    }
+
+    // App info page: on MIUI/HyperOS and similar skins this is where Autostart and the
+    // per-app battery saver live.
+    private fun openAppDetailsSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        } catch (e: Exception) {
+            logState.add("Could not open app settings: ${e.message}")
+        }
+    }
+
+    private fun dismissBackgroundTip() {
+        getSharedPreferences("bypass_vpn_prefs", Context.MODE_PRIVATE).edit()
+            .putBoolean("battery_tip_dismissed", true).apply()
+        showBackgroundTip.value = false
+    }
+
+    private fun refreshBackgroundTip() {
+        val dismissed = getSharedPreferences("bypass_vpn_prefs", Context.MODE_PRIVATE)
+            .getBoolean("battery_tip_dismissed", false)
+        showBackgroundTip.value = !dismissed && !isIgnoringBatteryOptimizations()
     }
 
     private fun prepareVpn(ip: String, port: Int) {
@@ -952,6 +1092,20 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
 
         // SYNC STATES ON RESUME
         syncServiceStates()
+        refreshBackgroundTip()
+    }
+
+    // Pulling down the notification shade does not pause the activity, so onResume does not run
+    // after the user taps Stop in a notification. Refresh when the window gets focus back instead.
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            syncServiceStates()
+            // The service stops asynchronously; check once more after it has had time to finish.
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (!isFinishing && !isDestroyed) syncServiceStates()
+            }, 1000)
+        }
     }
 
     override fun onPause() {

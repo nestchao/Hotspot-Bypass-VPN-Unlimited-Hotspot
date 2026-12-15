@@ -1,0 +1,3 @@
+New app ID (io.github.nestchao.hotspotbypass) and a new signing key, so the app can be listed on IzzyOnDroid. Uninstall the old Hotspot Bypass VPN before installing this version; settings start fresh.
+The APK is now a smaller, non-debuggable release build.
+New in-app user guide (the ? button at the top), in English and Chinese.

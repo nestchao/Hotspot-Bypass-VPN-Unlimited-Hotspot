@@ -1,7 +1,9 @@
 package com.example.hotspot_bypass_vpn
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -45,7 +47,12 @@ class MyVpnServiceTun2Socks : VpnService() {
 
         if (intent?.action == ACTION_STOP) {
             isServiceRunning = false
-            prefs.edit().putBoolean("vpn_is_running_flag", false).apply()
+            // Also clear vpn_was_running: the notification's Stop button does not go through
+            // MainActivity, and BootReceiver would otherwise bring the VPN back after a reboot.
+            prefs.edit()
+                .putBoolean("vpn_is_running_flag", false)
+                .putBoolean("vpn_was_running", false)
+                .apply()
             DebugUtils.log("Stop Action Received via Intent")
             shutdownService()
             return START_NOT_STICKY
@@ -191,12 +198,7 @@ class MyVpnServiceTun2Socks : VpnService() {
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
 
-        val notification = NotificationCompat.Builder(this, "vpn_channel")
-            .setContentTitle("Hotspot Bypass VPN")
-            .setContentText("Initializing tun2socks...")
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .build()
+        val notification = buildNotification("Initializing tun2socks...")
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
@@ -205,15 +207,29 @@ class MyVpnServiceTun2Socks : VpnService() {
         }
     }
 
-    private fun updateNotification(message: String) {
-        val notification = NotificationCompat.Builder(this, "vpn_channel")
+    private fun buildNotification(message: String): Notification {
+        val stopIntent = Intent(this, MyVpnServiceTun2Socks::class.java).apply { action = ACTION_STOP }
+        val stopPendingIntent = PendingIntent.getService(
+            this, 1, stopIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        return NotificationCompat.Builder(this, "vpn_channel")
             .setContentTitle("Hotspot Bypass VPN")
             .setContentText(message)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentIntent(openAppPendingIntent(this))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop VPN", stopPendingIntent)
             .build()
+    }
 
-        getSystemService(NotificationManager::class.java).notify(1, notification)
+    private fun updateNotification(message: String) {
+        // Once the service has begun stopping, do not put the notification back.
+        if (!isServiceRunning) return
+        getSystemService(NotificationManager::class.java).notify(1, buildNotification(message))
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {

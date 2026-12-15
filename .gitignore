@@ -41,3 +41,7 @@ structure.txt
 # Kotlin compiler error logs and old Windows app build output
 .kotlin/
 windows_app/build/
+
+# Signing keys must never be committed
+*.keystore
+*.jks
