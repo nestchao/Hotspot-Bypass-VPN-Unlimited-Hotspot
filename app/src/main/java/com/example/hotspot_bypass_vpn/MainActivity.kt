@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -50,6 +51,7 @@ import android.os.PowerManager
 import kotlin.concurrent.thread
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
@@ -124,6 +126,7 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
     private var selectedBand = mutableIntStateOf(1)
     private var selectedTab = mutableIntStateOf(0)
     private var showSettings = mutableStateOf(false)
+    private var showGuide = mutableStateOf(false)
 
     // --- CRITICAL STATES ---
     private var isHostRunning = mutableStateOf(false)
@@ -142,6 +145,13 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
 
         // Load saved band preference
         selectedBand.intValue = getSharedPreferences("bypass_vpn_prefs", Context.MODE_PRIVATE).getInt("selected_band", 1)
+
+        // Open the user guide once, on the first launch.
+        val prefs = getSharedPreferences("bypass_vpn_prefs", Context.MODE_PRIVATE)
+        if (savedInstanceState == null && !prefs.getBoolean("guide_seen", false)) {
+            showGuide.value = true
+            prefs.edit().putBoolean("guide_seen", true).apply()
+        }
 
         checkPermissions()
 
@@ -163,9 +173,25 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     fun MainScreen() {
+        BackHandler(enabled = showGuide.value || showSettings.value) {
+            if (showGuide.value) showGuide.value = false else showSettings.value = false
+        }
         Scaffold(
             topBar = {
-                if (showSettings.value) {
+                if (showGuide.value) {
+                    CenterAlignedTopAppBar(
+                        title = { Text(stringResource(R.string.guide_title), fontWeight = FontWeight.Black, fontSize = 18.sp) },
+                        navigationIcon = {
+                            IconButton(onClick = { showGuide.value = false }) {
+                                Icon(Icons.Default.ArrowBack, contentDescription = stringResource(R.string.guide_back))
+                            }
+                        },
+                        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.background,
+                            titleContentColor = MaterialTheme.colorScheme.primary
+                        )
+                    )
+                } else if (showSettings.value) {
                     CenterAlignedTopAppBar(
                         title = { Text("Settings", fontWeight = FontWeight.Black, fontSize = 18.sp) },
                         navigationIcon = {
@@ -203,6 +229,9 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
                             }
                         },
                         actions = {
+                            IconButton(onClick = { showGuide.value = true }) {
+                                Icon(Icons.Default.HelpOutline, contentDescription = stringResource(R.string.guide_open))
+                            }
                             IconButton(onClick = { showSettings.value = true }) {
                                 Icon(Icons.Default.Settings, contentDescription = "Settings")
                             }
@@ -216,7 +245,9 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
             }
         ) { padding ->
             Column(modifier = Modifier.padding(padding)) {
-                if (showSettings.value) {
+                if (showGuide.value) {
+                    UserGuideScreen()
+                } else if (showSettings.value) {
                     SettingsScreen()
                 } else {
                 TabRow(

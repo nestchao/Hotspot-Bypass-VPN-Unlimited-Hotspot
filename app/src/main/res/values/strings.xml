@@ -1,3 +1,87 @@
 <resources>
-    <string name="app_name">Hotspot-Bypass-VPN</string>
+    <string name="app_name" translatable="false">Hotspot-Bypass-VPN</string>
+
+    <!-- User guide -->
+    <string name="guide_title">User guide</string>
+    <string name="guide_open">Open user guide</string>
+    <string name="guide_back">Back</string>
+    <string name="guide_heading">How to use the app</string>
+    <string name="guide_intro">One phone shares its mobile data (the host). Other devices join that phone\'s Wi-Fi Direct network and send their traffic through it with a VPN. Set up the host first, then connect each device.</string>
+
+    <string name="guide_before_title">What you need</string>
+    <string-array name="guide_before_items">
+        <item>A host phone with mobile data, running this app (Android 7 or newer).</item>
+        <item>For another Android phone: this same app.</item>
+        <item>For a laptop: the Windows or Linux client from the project\'s download page.</item>
+        <item>For a console or TV: a Windows laptop that is already connected.</item>
+    </string-array>
+
+    <string name="guide_host_title">1. Set up the host phone</string>
+    <string name="guide_host_who">Do this on the phone that has the mobile data.</string>
+    <string-array name="guide_host_steps">
+        <item>Turn on mobile data and Wi-Fi.</item>
+        <item>Open the Share (Host) tab. Pick 5 GHz for gaming and lower lag, or 2.4 GHz if devices are farther away.</item>
+        <item>Tap START SERVICE. Allow location, nearby devices and notifications, and allow the app to ignore battery optimization so it keeps running with the screen off.</item>
+        <item>The host screen then shows the details every client needs. Tap the copy button next to a value to copy it.</item>
+    </string-array>
+    <string name="guide_host_tip">Xiaomi, Huawei, OnePlus and some other phones close background apps. Add this app to Auto-start or Protected apps, and lock it in the recent apps list.</string>
+    <string name="guide_details_title">Connection details (current settings)</string>
+    <string name="guide_label_ssid">Wi-Fi name (SSID)</string>
+    <string name="guide_label_password">Password</string>
+    <string name="guide_label_ip">Proxy IP</string>
+    <string name="guide_label_port">Port</string>
+    <string name="guide_copy">Copy %1$s</string>
+
+    <string name="guide_client_title">2. Connect another Android phone</string>
+    <string name="guide_client_who">Do this on the phone that needs internet. It runs this same app.</string>
+    <string-array name="guide_client_steps">
+        <item>In Android Wi-Fi settings, join the host\'s network with the name and password shown on the host.</item>
+        <item>Open this app and go to the Connect (Client) tab. Enter host IP 192.168.49.1 and port 8080.</item>
+        <item>Tap START VPN and accept Android\'s VPN request. A key icon in the status bar means you\'re connected.</item>
+    </string-array>
+    <string name="guide_client_tip">If pages won\'t load, set Private DNS to Off or Automatic in Android settings (Network, Private DNS), then tap RECONNECT VPN.</string>
+
+    <string name="guide_laptop_title">3. Connect a Windows or Linux laptop</string>
+    <string name="guide_laptop_who">Install the desktop client from the project\'s download page. It needs administrator rights.</string>
+    <string-array name="guide_laptop_steps">
+        <item>Join the host\'s Wi-Fi network from the laptop\'s Wi-Fi list.</item>
+        <item>Open the client. Check that Phone IP Address is 192.168.49.1 and SOCKS5 Port is 8080.</item>
+        <item>Click Connect VPN and wait until it shows Connected. The first run downloads a few helper files.</item>
+    </string-array>
+    <string name="guide_laptop_tip">Some laptop Wi-Fi cards can\'t join Wi-Fi Direct networks. If yours can\'t, try a USB Wi-Fi adapter.</string>
+
+    <string name="guide_console_title">4. Connect a console or TV</string>
+    <string name="guide_console_who">Consoles and TVs can\'t run a VPN app, so they go online through a connected Windows laptop.</string>
+    <string-array name="guide_console_steps">
+        <item>On the connected Windows laptop, open Share with consoles &amp; devices, pick Wi-Fi Hotspot or Ethernet Cable, and click Start Sharing Network.</item>
+        <item>On the console, join that hotspot or plug in the cable. Leave IP and DNS on Automatic and the proxy off.</item>
+    </string-array>
+
+    <string name="guide_settings_title">Change the Wi-Fi name or password</string>
+    <string-array name="guide_settings_steps">
+        <item>Tap the gear icon at the top right.</item>
+        <item>Enter a new Wi-Fi name and password, then tap SAVE. If sharing is on, it restarts with the new details.</item>
+        <item>Clients then need to join again with the new password.</item>
+    </string-array>
+
+    <string name="guide_trouble_title">If something goes wrong</string>
+    <string-array name="guide_trouble_problems">
+        <item>Sharing stops when the screen turns off</item>
+        <item>Other devices can\'t see the network</item>
+        <item>VPN connects but nothing loads</item>
+        <item>Slow, laggy or the connection drops</item>
+        <item>A tab\'s buttons are greyed out</item>
+        <item>Need more detail</item>
+    </string-array>
+    <string-array name="guide_trouble_fixes">
+        <item>Allow the app to ignore battery optimization and add it to Auto-start.</item>
+        <item>Turn Wi-Fi off and on, then tap START SERVICE again. Keep devices within about 30 to 50 m.</item>
+        <item>Set Private DNS to Off or Automatic on the client phone, then tap RECONNECT VPN.</item>
+        <item>Use 5 GHz, move the devices closer, and check that the host is still sharing.</item>
+        <item>A phone can either share or connect, not both. Stop the other mode first.</item>
+        <item>Tap Show Debug Logs at the bottom of the main screen.</item>
+    </string-array>
+
+    <string name="guide_online_button">Open the full guide online</string>
+    <string name="guide_online_url">https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/guide/</string>
 </resources>
