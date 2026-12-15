@@ -332,9 +332,13 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
     @Composable
     fun SettingsScreen() {
         val prefs = remember { getSharedPreferences("bypass_vpn_prefs", Context.MODE_PRIVATE) }
-        var ssid by remember { mutableStateOf(prefs.getString("wifi_ssid", "DIRECT-HotspotBypass") ?: "DIRECT-HotspotBypass") }
+        var ssid by remember { mutableStateOf(prefs.getString("wifi_ssid", WifiDirectSettings.DEFAULT_SSID) ?: WifiDirectSettings.DEFAULT_SSID) }
         var password by remember { mutableStateOf(prefs.getString("wifi_password", "87654321") ?: "87654321") }
         var passwordVisible by remember { mutableStateOf(false) }
+        // Android refuses a group name or password that breaks these rules, and the app then
+        // fell back to a random password without saying so.
+        val ssidError = WifiDirectSettings.ssidError(ssid)
+        val passwordError = WifiDirectSettings.passwordError(password)
 
         Card(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -353,7 +357,9 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
                     modifier = Modifier.fillMaxWidth(),
                     leadingIcon = { Icon(Icons.Default.Wifi, null) },
                     shape = RoundedCornerShape(12.dp),
-                    singleLine = true
+                    singleLine = true,
+                    isError = ssidError != null,
+                    supportingText = ssidError?.let { { Text(it) } }
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -374,7 +380,9 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
                     },
                     visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                     shape = RoundedCornerShape(12.dp),
-                    singleLine = true
+                    singleLine = true,
+                    isError = passwordError != null,
+                    supportingText = passwordError?.let { { Text(it) } }
                 )
 
                 Spacer(modifier = Modifier.height(20.dp))
@@ -398,7 +406,8 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.background
                     ),
-                    shape = RoundedCornerShape(16.dp)
+                    shape = RoundedCornerShape(16.dp),
+                    enabled = ssidError == null && passwordError == null
                 ) {
                     Icon(Icons.Default.Save, null)
                     Spacer(Modifier.width(8.dp))

@@ -21,3 +21,35 @@ fun openAppPendingIntent(context: Context): PendingIntent {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 }
+
+private const val ERROR_CHANNEL_ID = "service_errors"
+
+/**
+ * Posts a dismissible notification that says why a service stopped. The service's own
+ * foreground notification disappears when it stops, so without this the reason was lost.
+ */
+fun postServiceErrorNotification(context: Context, notificationId: Int, title: String, text: String) {
+    val manager = context.getSystemService(android.app.NotificationManager::class.java) ?: return
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+        manager.createNotificationChannel(
+            android.app.NotificationChannel(
+                ERROR_CHANNEL_ID,
+                "Service errors",
+                android.app.NotificationManager.IMPORTANCE_DEFAULT
+            )
+        )
+    }
+    val notification = androidx.core.app.NotificationCompat.Builder(context, ERROR_CHANNEL_ID)
+        .setContentTitle(title)
+        .setContentText(text)
+        .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(text))
+        .setSmallIcon(android.R.drawable.stat_notify_error)
+        .setContentIntent(openAppPendingIntent(context))
+        .setAutoCancel(true)
+        .build()
+    try {
+        manager.notify(notificationId, notification)
+    } catch (e: SecurityException) {
+        // POST_NOTIFICATIONS was denied; nothing else to do.
+    }
+}
