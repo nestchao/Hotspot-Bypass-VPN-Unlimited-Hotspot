@@ -37,7 +37,12 @@ class HostService : Service() {
 
         if (intent?.action == "STOP") {
             isServiceRunning = false
-            prefs.edit().putBoolean("host_is_running_flag", false).apply()
+            // Also clear host_was_running: the notification's Stop button does not go through
+            // MainActivity, and BootReceiver would otherwise resume sharing after a reboot.
+            prefs.edit()
+                .putBoolean("host_is_running_flag", false)
+                .putBoolean("host_was_running", false)
+                .apply()
             stopGroupAndService()
             return START_NOT_STICKY
         }
@@ -163,13 +168,18 @@ class HostService : Service() {
         }
 
         val stopIntent = Intent(this, HostService::class.java).apply { action = "STOP" }
-        val stopPendingIntent = PendingIntent.getService(this, 0, stopIntent, PendingIntent.FLAG_IMMUTABLE)
+        val stopPendingIntent = PendingIntent.getService(
+            this, 0, stopIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
 
         return NotificationCompat.Builder(this, channelId)
             .setContentTitle("Hotspot Bypass Host")
             .setContentText(content)
             .setSmallIcon(android.R.drawable.ic_menu_share)
+            .setContentIntent(openAppPendingIntent(this))
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop Sharing", stopPendingIntent)
             .build()
     }

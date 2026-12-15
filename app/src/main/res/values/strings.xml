@@ -84,4 +84,12 @@
 
     <string name="guide_online_button">Open the full guide online</string>
     <string name="guide_online_url">https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/guide/</string>
+
+    <!-- Background running tip on the main screen -->
+    <string name="bg_tip_title">Keep the app running in the background</string>
+    <string name="bg_tip_body">Some phones stop apps in the background, which drops sharing or the VPN when the screen turns off. Open Battery settings and choose Unrestricted (or "No restrictions"). On Xiaomi, Huawei, Oppo, Vivo and similar phones, also turn on Autostart in the app\'s settings and lock the app in the recent apps screen.</string>
+    <string name="bg_tip_battery">Battery settings</string>
+    <string name="bg_tip_app_info">App settings</string>
+    <string name="bg_tip_dismiss">Dismiss</string>
+    <string name="wifi_off_message">Turn on Wi-Fi first. Sharing and the VPN both need it.</string>
 </resources>

@@ -82,4 +82,12 @@
 
     <string name="guide_online_button">在网上查看完整指南</string>
     <string name="guide_online_url">https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/zh/guide/</string>
+
+    <!-- 主界面的后台运行提示 -->
+    <string name="bg_tip_title">让应用保持后台运行</string>
+    <string name="bg_tip_body">部分手机会在后台关闭应用，导致息屏后共享或 VPN 断开。请打开电池设置，选择“无限制”（或“不限制”）。小米、华为、OPPO、vivo 等手机还需要在应用设置里打开“自启动”，并在最近任务里锁定本应用。</string>
+    <string name="bg_tip_battery">电池设置</string>
+    <string name="bg_tip_app_info">应用设置</string>
+    <string name="bg_tip_dismiss">不再显示</string>
+    <string name="wifi_off_message">请先打开 Wi-Fi，共享和 VPN 都需要它。</string>
 </resources>
