@@ -30,21 +30,22 @@
         android:theme="@style/Theme.HotspotBypassVPN">
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
 
-        <!-- NEW: tun2socks VPN Service -->
+        <!-- Client mode: VPN through tun2socks. Runs in the main process so it can share state with the UI. -->
         <service
             android:name=".MyVpnServiceTun2Socks"
             android:permission="android.permission.BIND_VPN_SERVICE"
             android:foregroundServiceType="specialUse"
             android:exported="false"
-            android:stopWithTask="false"
-            android:process=":vpn">
+            android:stopWithTask="false">
             <intent-filter>
                 <action android:name="android.net.VpnService" />
             </intent-filter>
@@ -53,21 +54,6 @@
                 android:value="VPN proxy using tun2socks" />
         </service>
 
-        <!-- KEEP: Original optimized service (optional backup) -->
-        <service
-            android:name=".MyVpnServiceOptimized"
-            android:permission="android.permission.BIND_VPN_SERVICE"
-            android:foregroundServiceType="specialUse"
-            android:exported="false"
-            android:stopWithTask="false"
-            android:enabled="false">
-            <intent-filter>
-                <action android:name="android.net.VpnService" />
-            </intent-filter>
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="VPN proxy for hotspot bypass" />
-        </service>
 
         <receiver
             android:name=".BootReceiver"
@@ -78,12 +64,11 @@
             </intent-filter>
         </receiver>
 
-        <!-- In AndroidManifest.xml -->
+        <!-- Host mode: Wi-Fi Direct group + SOCKS5 proxy. Runs in the main process too. -->
         <service
             android:name=".HostService"
             android:enabled="true"
             android:exported="false"
-            android:process=":proxy"
             android:stopWithTask="false"
             android:foregroundServiceType="specialUse">
             <property

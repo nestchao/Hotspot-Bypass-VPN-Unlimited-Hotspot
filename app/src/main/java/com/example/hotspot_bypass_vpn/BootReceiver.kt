@@ -3,34 +3,21 @@ package com.example.hotspot_bypass_vpn
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.os.Build
+import androidx.core.content.ContextCompat
+import com.example.hotspot_bypass_vpn.core.Prefs
 
+/** Starts sharing or the VPN again after a reboot if it was on when the phone turned off. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
-            // Only restart if the services were previously running
-            // You could persist this preference in SharedPreferences
-            val prefs = context.getSharedPreferences("bypass_vpn_prefs", Context.MODE_PRIVATE)
-            val wasHostRunning = prefs.getBoolean("host_was_running", false)
-            val wasVpnRunning = prefs.getBoolean("vpn_was_running", false)
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        val prefs = Prefs(context)
 
-            if (wasHostRunning) {
-                val hostIntent = Intent(context, HostService::class.java)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    context.startForegroundService(hostIntent)
-                } else {
-                    context.startService(hostIntent)
-                }
-            }
+        if (prefs.hostWasRunning) {
+            ContextCompat.startForegroundService(context, Intent(context, HostService::class.java))
+        }
 
-            if (wasVpnRunning) {
-                val vpnIntent = Intent(context, MyVpnServiceTun2Socks::class.java)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    context.startForegroundService(vpnIntent)
-                } else {
-                    context.startService(vpnIntent)
-                }
-            }
+        if (prefs.vpnWasRunning) {
+            ContextCompat.startForegroundService(context, Intent(context, MyVpnServiceTun2Socks::class.java))
         }
     }
 }

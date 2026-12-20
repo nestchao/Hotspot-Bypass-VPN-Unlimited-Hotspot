@@ -76,7 +76,7 @@ flowchart LR
 > Full step-by-step instructions with troubleshooting: **[Setup guide](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/guide/)**
 
 **1. Host phone (the phone with data)**
-Install the APK, open **Share (Host)**, pick **5 GHz** for gaming, and tap **START SERVICE**. Allow battery optimization to be ignored so it keeps running.
+Install the APK, tap **Share my internet**, finish the **Get ready** checklist (it includes letting the app run unrestricted on battery), pick **5 GHz** for gaming, and tap **Start sharing**.
 
 | Wi-Fi name | Password | Proxy IP | Port |
 |---|---|---|---|
@@ -86,7 +86,7 @@ Install the APK, open **Share (Host)**, pick **5 GHz** for gaming, and tap **STA
 
 | Device | What to do |
 |---|---|
-| 📱 **Android phone** | Join the Wi-Fi above, open **Connect (Client)**, enter `192.168.49.1` and `8080`, then tap **START VPN**. |
+| 📱 **Android phone** | Join the Wi-Fi above, open **Use another phone's internet**, check `192.168.49.1` and `8080`, then tap **Connect**. |
 | 💻 **Windows laptop** | Join the Wi-Fi, open the Windows client (the IP `192.168.49.1` and port `8080` are already filled in, so just check them), then click **Connect VPN**. |
 | 🐧 **Linux laptop** | Join the Wi-Fi, open the Linux client (the IP and port are already filled in, so just check them), then click **Connect VPN**. Enter your password when the administrator prompt appears. |
 | 🎮 **Console or TV** | Connect the laptop first. Under **Share with consoles & devices**, pick Wi-Fi Hotspot or Ethernet Cable, then click **Start Sharing Network**. On the console, leave IP and DNS automatic and the proxy off. |
@@ -198,7 +198,7 @@ npm run dev
 
 ## 🤝 Contributing
 
-Bug reports, ideas and pull requests are welcome. When reporting a problem, include your phone model, Android, Windows or Linux version, and the app's debug log.
+Bug reports, ideas and pull requests are welcome. When reporting a problem, include your phone model, Android, Windows or Linux version, and the app's diagnostics log (Settings → Diagnostics log).
 
 - 🐛 [Report a bug](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues/new)
 - 💬 [Browse issues](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues)

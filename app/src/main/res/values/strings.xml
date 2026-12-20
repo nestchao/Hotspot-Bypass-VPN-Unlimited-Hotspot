@@ -1,3 +1,185 @@
 <resources>
-    <string name="app_name">Hotspot-Bypass-VPN</string>
+    <string name="app_name">Hotspot Bypass VPN</string>
+
+    <!-- Common -->
+    <string name="cd_back">Back</string>
+    <string name="cd_help">Help</string>
+    <string name="cd_settings">Settings</string>
+    <string name="cd_done">Done</string>
+    <string name="cd_not_done">Not done yet</string>
+    <string name="action_fix">Fix</string>
+    <string name="action_allow">Allow</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_copy_all">Copy all</string>
+    <string name="action_try_again">Try again</string>
+    <string name="action_dismiss">Dismiss</string>
+    <string name="copied">Copied</string>
+    <string name="required">Required</string>
+    <string name="optional">Recommended</string>
+
+    <!-- Home -->
+    <string name="home_title">How do you want to use this phone?</string>
+    <string name="home_share_title">Share my internet</string>
+    <string name="home_share_body">This phone has mobile data. Share it with a laptop or another phone.</string>
+    <string name="home_connect_title">Use another phone\'s internet</string>
+    <string name="home_connect_body">This phone joins a phone that is sharing.</string>
+    <string name="home_guide_title">New here?</string>
+    <string name="home_guide_body">A short animated guide shows every step.</string>
+    <string name="home_guide_button">Watch the guide</string>
+    <string name="banner_starting">Starting to share…</string>
+    <string name="banner_sharing">Sharing as %1$s</string>
+    <string name="banner_checking">Connecting to the host…</string>
+    <string name="banner_connected">Connected through %1$s</string>
+    <string name="banner_reconnecting">Reconnecting (try %1$d)…</string>
+    <string name="banner_tap">Tap to open</string>
+
+    <!-- Checklist -->
+    <string name="step_get_ready">Get ready</string>
+    <string name="check_wifi_title">Wi-Fi is on</string>
+    <string name="check_wifi_body">Wi-Fi Direct needs Wi-Fi turned on. You don\'t have to join a network.</string>
+    <string name="check_battery_title">Battery is unrestricted</string>
+    <string name="check_battery_body">Stops Android from pausing the app while the screen is off.</string>
+    <string name="check_nearby_title">Nearby devices permission</string>
+    <string name="check_nearby_body">Needed to create the Wi-Fi network that other devices join.</string>
+    <string name="check_location_title">Location permission</string>
+    <string name="check_location_body">Android asks for it to create a Wi-Fi Direct network. The app doesn\'t use your location.</string>
+    <string name="check_notif_title">Notifications</string>
+    <string name="check_notif_body">Shows a notification with a Stop button while it runs.</string>
+    <string name="check_dns_title">Private DNS is Off or Automatic</string>
+    <string name="check_dns_body">A Private DNS provider sends DNS around the VPN, so pages don\'t load. On the next screen, choose Off or Automatic.</string>
+
+    <!-- Share -->
+    <string name="share_title">Share my internet</string>
+    <string name="step_choose_band">Choose the Wi-Fi band</string>
+    <string name="band_24">2.4 GHz</string>
+    <string name="band_5">5 GHz</string>
+    <string name="band_hint">2.4 GHz reaches farther. 5 GHz is faster when devices are close.</string>
+    <string name="step_start">Start sharing</string>
+    <string name="share_start">Start sharing</string>
+    <string name="share_starting">Starting…</string>
+    <string name="share_stop">Stop sharing</string>
+    <string name="share_need_checks">Finish the checklist above to start.</string>
+    <string name="sharing_title">Sharing is on</string>
+    <string name="label_wifi_name">Wi-Fi name</string>
+    <string name="label_password">Password</string>
+    <string name="label_proxy_ip">Proxy IP</string>
+    <string name="label_port">Port</string>
+    <string name="copy_all_text">Wi-Fi name: %1$s\nPassword: %2$s\nProxy IP: %3$s\nPort: %4$d</string>
+    <plurals name="devices_connected">
+        <item quantity="one">%d device connected</item>
+        <item quantity="other">%d devices connected</item>
+    </plurals>
+    <string name="next_title">Next steps</string>
+    <string name="next_step_1">On the laptop or the other phone, join the Wi-Fi network above.</string>
+    <string name="next_step_2">Laptop: open the desktop app and click START. Phone: open this app and choose Use another phone\'s internet.</string>
+    <string name="next_show_me">Show me how</string>
+    <string name="conflict_vpn_on">This phone is using another phone\'s internet. Disconnect first to share.</string>
+    <string name="conflict_sharing_on">This phone is sharing its internet. Stop sharing first to connect.</string>
+    <string name="err_host_group">Android couldn\'t create the Wi-Fi Direct network. Turn Wi-Fi off and on, then try again.</string>
+    <string name="err_host_port">Port 8080 is used by another app. Close any proxy or hotspot app, then try again.</string>
+    <string name="err_host_proxy">The proxy didn\'t start. Try again.</string>
+    <string name="err_host_p2p">This phone doesn\'t support Wi-Fi Direct, so it can\'t share this way.</string>
+    <string name="err_host_permission">The nearby devices permission is missing. Allow it in the checklist, then try again.</string>
+
+    <!-- Connect -->
+    <string name="connect_title">Use another phone\'s internet</string>
+    <string name="step_join">Join the host\'s Wi-Fi</string>
+    <string name="join_body">Join the network the host phone shows. Its name starts with DIRECT-.</string>
+    <string name="join_current">This phone is on: %1$s</string>
+    <string name="join_open">Open Wi-Fi settings</string>
+    <string name="step_host_address">Host address</string>
+    <string name="host_hint">The host phone shows these. They are usually 192.168.49.1 and 8080.</string>
+    <string name="field_ip">Host IP</string>
+    <string name="field_port">Port</string>
+    <string name="err_ip">Enter four numbers from 0 to 255, like 192.168.49.1</string>
+    <string name="err_port">Enter a port from 1 to 65535</string>
+    <string name="step_connect">Connect</string>
+    <string name="connect_button">Connect</string>
+    <string name="connect_vpn_note">Android will ask to allow a VPN connection. Tap OK.</string>
+    <string name="status_checking">Checking the host…</string>
+    <string name="status_connected">Connected</string>
+    <string name="status_connected_body">Apps on this phone now use the internet of %1$s:%2$d.</string>
+    <string name="status_reconnecting">Lost the host. Reconnecting (try %1$d)…</string>
+    <string name="action_reconnect">Reconnect</string>
+    <string name="action_disconnect">Disconnect</string>
+    <string name="err_client_unreachable">Couldn\'t reach the host at %1$s:%2$d. Check that this phone is on the host\'s Wi-Fi and the host is sharing.</string>
+    <string name="err_client_lost">The host was gone for 2 minutes, so the VPN stopped. Check the host phone, then connect again.</string>
+    <string name="err_client_interface">Android didn\'t create the VPN. Try again and tap OK when Android asks.</string>
+    <string name="err_client_engine">The VPN engine didn\'t start. Try again.</string>
+    <string name="err_client_revoked">Another VPN took over, so this one stopped.</string>
+    <string name="err_vpn_denied">You didn\'t allow the VPN connection, so nothing changed.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_wifi_section">Wi-Fi network you share</string>
+    <string name="field_ssid">Wi-Fi name</string>
+    <string name="field_password">Password</string>
+    <string name="ssid_err_empty">Enter a name</string>
+    <string name="ssid_err_prefix">The name must start with DIRECT-</string>
+    <string name="ssid_err_long">The name is too long (32 bytes at most)</string>
+    <string name="pass_err_short">Use at least 8 characters</string>
+    <string name="pass_err_long">Use 63 characters or fewer</string>
+    <string name="pass_err_ascii">Use only English letters, numbers and symbols</string>
+    <string name="settings_save">Save</string>
+    <string name="settings_saved">Saved</string>
+    <string name="settings_saved_restarting">Saved. Sharing restarts with the new name and password.</string>
+    <string name="cd_show_password">Show password</string>
+    <string name="cd_hide_password">Hide password</string>
+    <string name="settings_help_section">Help</string>
+    <string name="settings_show_guide">Show the guide again</string>
+    <string name="settings_about_section">About</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_diagnostics">Diagnostics log</string>
+    <string name="settings_diag_body">Technical messages that help find problems.</string>
+    <string name="settings_diag_empty">Nothing logged yet.</string>
+    <string name="settings_diag_copy">Copy log</string>
+    <string name="settings_diag_clear">Clear</string>
+
+    <!-- Guide -->
+    <string name="guide_title">How it works</string>
+    <string name="guide_choose_title">Who will use the internet?</string>
+    <string name="guide_choose_body">Pick the device that will join the phone with mobile data.</string>
+    <string name="guide_laptop">A laptop</string>
+    <string name="guide_laptop_body">Windows or Linux, with the desktop app</string>
+    <string name="guide_phone">Another phone</string>
+    <string name="guide_phone_body">An Android phone with this app</string>
+    <string name="guide_play">Play</string>
+    <string name="guide_pause">Pause</string>
+    <string name="guide_back">Back</string>
+    <string name="guide_next">Next</string>
+    <string name="guide_done">Done</string>
+    <string name="guide_skip">Skip</string>
+    <string name="guide_step_of">Step %1$d of %2$d</string>
+    <string name="guide_cap_host">On the phone with data, tap Share my internet. The checklist ticks, then sharing starts.</string>
+    <string name="guide_cap_copy">The Sharing card shows the Wi-Fi name and password. Tap copy to send them.</string>
+    <string name="guide_cap_laptop_join">On the laptop, join that Wi-Fi network.</string>
+    <string name="guide_cap_laptop_app">Open the desktop app. Phone IP and Port are already filled in. Click START.</string>
+    <string name="guide_cap_phone_join">On the second phone, open this app, tap Use another phone\'s internet and join the Wi-Fi.</string>
+    <string name="guide_cap_phone_vpn">Tap Connect. Android asks to allow a VPN. Tap OK and a key icon shows at the top.</string>
+    <string name="guide_cap_flow_laptop">Done. The laptop\'s data goes through the phone to the internet.</string>
+    <string name="guide_cap_flow_phone">Done. The second phone\'s data goes through the host phone to the internet.</string>
+    <string name="guide_cap_tips">Tips: keep the host phone plugged in, set battery to Unrestricted and Private DNS to Off.</string>
+    <!-- Words drawn inside the guide pictures; keep them short. -->
+    <string name="guide_art_start">START</string>
+    <string name="guide_art_ok">OK</string>
+    <string name="guide_art_connect">Connect</string>
+    <string name="guide_art_connected">Connected</string>
+    <string name="guide_art_vpn_request">Allow VPN?</string>
+    <string name="guide_art_plugged">Plugged in</string>
+    <string name="guide_art_battery">Battery: Unrestricted</string>
+    <string name="guide_art_dns">Private DNS: Off</string>
+    <string name="guide_art_phone_ip">Phone IP</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_host">Sharing</string>
+    <string name="notif_channel_vpn">VPN connection</string>
+    <string name="notif_host_starting">Starting to share…</string>
+    <string name="notif_host_sharing">Sharing as %1$s</string>
+    <string name="notif_host_password">Password: %1$s</string>
+    <string name="notif_host_tap_to_open">Tap to open the app</string>
+    <string name="action_stop_sharing">Stop sharing</string>
+    <string name="notif_vpn_title">Hotspot Bypass VPN</string>
+    <string name="notif_vpn_checking">Checking the host…</string>
+    <string name="notif_vpn_connected">Connected through %1$s:%2$d</string>
+    <string name="notif_vpn_reconnecting">Lost the host. Reconnecting (try %1$d)…</string>
 </resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification icon (white only): a phone sending Wi-Fi waves. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M7,8h6c0.55,0 1,0.45 1,1v11c0,0.55 -0.45,1 -1,1H7c-0.55,0 -1,-0.45 -1,-1V9c0,-0.55 0.45,-1 1,-1zM8,10v8h4v-8z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M15.5,7.2l1.1,-1.1c1.9,1.6 1.9,4.6 0,6.2l-1.1,-1.1c1.2,-1 1.2,-3 0,-4zM17.8,4.9l1.1,-1.1c3.2,3 3.2,8.2 0,11.2l-1.1,-1.1c2.5,-2.4 2.5,-6.6 0,-9z" />
+</vector>
