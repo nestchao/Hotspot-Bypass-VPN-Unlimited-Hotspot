@@ -46,7 +46,10 @@ class ScreensActivity : ComponentActivity() {
         "vpn" to Ui(tab = 1, vpn = true, vpnReady = true, onHostWifi = true, live = live()),
         "vpn-offline" to Ui(tab = 1, vpn = true, vpnReady = true, onHostWifi = true, live = live(last = 4)),
         "vpn-left" to Ui(tab = 1, vpn = true, vpnReady = true, live = live(last = 4)),
-        "settings" to Ui(page = Page.SETTINGS, sharing = true, log = listOf("Starting Host Service...", "Host Service Stopped.", "VPN connected to 192.168.49.1:8080 over the host's Wi-Fi")),
+        "settings" to Ui(page = Page.SETTINGS, sharing = true, version = "6.2.0", log = listOf("Starting Host Service...", "Host Service Stopped.", "VPN connected to 192.168.49.1:8080 over the host's Wi-Fi")),
+        "update" to Ui(band = 2, version = "6.1.3", newer = "6.2.0"),
+        "update-vpn" to Ui(tab = 1, vpn = true, vpnReady = true, onHostWifi = true, live = live(), version = "6.1.3", newer = "6.2.0"),
+        "update-settings" to Ui(page = Page.SETTINGS, version = "6.1.3", newer = "6.2.0"),
         "guide" to Ui(page = Page.GUIDE)
     )
 

@@ -9,6 +9,9 @@ plugins {
 // both build types use this computer's own debug key.
 val projectKeystore: String? = System.getenv("ANDROID_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
 
+// A release gets its number from its tag: the app compares it with the newest release on GitHub.
+val appVersion: String = System.getenv("APP_VERSION")?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "6.2.0"
+
 android {
     namespace = "com.example.hotspot_bypass_vpn"
     compileSdk = 35
@@ -17,8 +20,9 @@ android {
         applicationId = "com.example.hotspot_bypass_vpn"
         minSdk = 24
         targetSdk = 35
-        versionCode = 4
-        versionName = "6.1.3"
+        // 6.1.3 becomes 60103. Android only installs an update when this did not go down.
+        versionCode = appVersion.substringBefore('-').split('.').let { (major, minor, patch) -> major.toInt() * 10_000 + minor.toInt() * 100 + patch.toInt() }
+        versionName = appVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

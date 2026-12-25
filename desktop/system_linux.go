@@ -11,6 +11,7 @@ import (
 // The app itself needs no rights here: the helper asks for the password.
 func hasRights() bool              { return true }
 func askForRights(...string) error { return errors.New("not needed here") }
+func openPage(string) error        { return errors.New("the window library can do it") }
 func waitFor(int)                  {}
 func cleanUp()                     {}
 

@@ -30,6 +30,7 @@ let before = 'connection'; // the page to go back to from the guide
 let other = false; // the user wants another phone
 let how = 'wifi';
 let shown = '';
+let later = ''; // the version that the user does not want now
 
 // What to say when connecting failed: a title, a sentence, things to check and the button.
 const phoneName = () => state.wifi || 'your phone';
@@ -155,6 +156,17 @@ function drawSettings() {
   }
 }
 
+function drawUpdate() {
+  const { version, newer } = state;
+  const show = newer && newer !== later;
+  if (show && $('update').hidden) setText($('news'), 'Update available');
+  $('update').hidden = !show;
+  setText($('updatetext'), `Version ${newer} is here. You have ${version}.`);
+  setText($('version'), version ? 'Version ' + version : 'Test build');
+  setText($('versionnote'), newer ? `Version ${newer} is here` : 'The app tells you when there is a new one. It asks GitHub once a day.');
+  $('getnewer').hidden = !newer;
+}
+
 const dark = matchMedia('(prefers-color-scheme: dark)');
 function drawTheme() {
   const theme = state.settings.theme;
@@ -221,6 +233,7 @@ function draw() {
   drawTraffic();
   drawShare();
   drawSettings();
+  drawUpdate();
   if (now !== shown) {
     const first = !shown;
     shown = now;
@@ -253,7 +266,7 @@ async function copy(button, text) {
 
 const setting = (change) => app.SetSettings({ ...state.settings, ...change });
 
-const DO = { connect: () => app.Connect(state.wifi, ''), disconnect: () => app.Disconnect() };
+const DO = { connect: () => app.Connect(state.wifi, ''), disconnect: () => app.Disconnect(), download: () => app.Download() };
 for (const e of all('[data-go]')) e.addEventListener('click', () => go(e.dataset.go));
 for (const e of all('[data-do]')) e.addEventListener('click', DO[e.dataset.do]);
 for (const e of all('[data-show]')) e.addEventListener('click', () => { page = 'connection'; other = false; shown = 'test'; app.Show(e.dataset.show); });
@@ -270,6 +283,7 @@ $('again').addEventListener('click', async () => {
   else { other = true; draw(); } // the password is not known yet
 });
 $('back').addEventListener('click', () => { other = false; draw(); });
+$('later').addEventListener('click', () => { later = state.newer; draw(); });
 $('closecoach').addEventListener('click', () => app.CloseGuide());
 $('eye').addEventListener('click', () => {
   const show = $('password').type === 'password';

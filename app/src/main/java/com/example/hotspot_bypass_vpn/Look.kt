@@ -105,6 +105,7 @@ internal object Pic {
     val copy = lines("M10.5 8.5 h8 a2 2 0 0 1 2 2 v8 a2 2 0 0 1 -2 2 h-8 a2 2 0 0 1 -2 -2 v-8 a2 2 0 0 1 2 -2 Z", "M15.5 8.5 v-3 a2 2 0 0 0 -2 -2 h-8 a2 2 0 0 0 -2 2 v8 a2 2 0 0 0 2 2 h3")
     val qr = lines("M4 4 h6 v6 h-6 Z", "M14 4 h6 v6 h-6 Z", "M4 14 h6 v6 h-6 Z", "M14 14 h2.5 M20 14 v2.5 M14 17.500 v2.5 h2.5 M20 20 h-0.500")
     val check = lines("M5 12.5 l4.5 4.5 L19 7.5")
+    val down = lines("M12 4 v11 M7 10.5 l5 5 l5 -5 M5 20 h14")
     val back = lines("M19 12 H5 M11 6 l-6 6 l6 6")
     val settings = lines("M4 7.500 h8 M17 7.500 h3 M4 16.5 h3 M12 16.5 h8", "M14.5 5 A2.5 2.5 0 1 0 14.5 10 A2.5 2.5 0 1 0 14.5 5 Z", "M9.5 14 A2.5 2.5 0 1 0 9.5 19 A2.5 2.5 0 1 0 9.5 14 Z")
 }

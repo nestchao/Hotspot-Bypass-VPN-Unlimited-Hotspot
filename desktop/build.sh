@@ -8,7 +8,7 @@ mkdir -p build
 echo "07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51 *$wintun" | sha256sum -c --quiet
 go run ./resources "$version"
 for arch in "${@:-amd64}"; do
-  GOOS=windows GOARCH=$arch go build -trimpath -tags desktop,production -ldflags "-s -w -H windowsgui" -o "build/$arch/Hotspot Bypass VPN.exe" .
+  GOOS=windows GOARCH=$arch go build -trimpath -tags desktop,production -ldflags "-s -w -H windowsgui -X main.version=${version#v}" -o "build/$arch/Hotspot Bypass VPN.exe" .
   if command -v unzip >/dev/null; then
     unzip -quoj $wintun "wintun/bin/$arch/wintun.dll" -d "build/$arch"
   else # Windows' own tar knows zip files

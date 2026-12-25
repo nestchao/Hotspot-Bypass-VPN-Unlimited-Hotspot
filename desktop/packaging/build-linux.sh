@@ -9,7 +9,7 @@ files=packaging/linux
 out=build/linux
 program=Hotspot_Bypass_VPN_Linux
 mkdir -p $out
-go build -trimpath -tags desktop,production,webkit2_41 -ldflags "-s -w" -o $out/$program .
+go build -trimpath -tags desktop,production,webkit2_41 -ldflags "-s -w -X main.version=$version" -o $out/$program .
 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o $out/hotspot-bypass-net ./helper
 [ "${1:-}" != --programs ] || exit 0
 

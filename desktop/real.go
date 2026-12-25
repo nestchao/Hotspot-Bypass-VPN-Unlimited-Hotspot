@@ -92,7 +92,7 @@ func NewReal(p Parts) *Real {
 	r.closed, r.close = context.WithCancel(context.Background())
 	close(r.ended)
 	r.s = State{
-		System: runtime.GOOS, Stage: Idle, FirstTime: true, CanStart: p.Startup != nil,
+		System: runtime.GOOS, Version: version, Stage: Idle, FirstTime: true, CanStart: p.Startup != nil,
 		Share:    Share{Possible: p.Sharer != nil, Stage: ShareOff, Mode: "wifi"},
 		Settings: Settings{Theme: "system", Address: "192.168.49.1", Port: 8080, DNS: "8.8.8.8"},
 	}

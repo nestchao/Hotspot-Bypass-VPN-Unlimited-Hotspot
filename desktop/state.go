@@ -47,6 +47,8 @@ const (
 type State struct {
 	Test      bool     `json:"test"`   // made-up data
 	System    string   `json:"system"` // runtime.GOOS
+	Version   string   `json:"version"`
+	Newer     string   `json:"newer"` // a version that can be downloaded, or ""
 	Stage     Stage    `json:"stage"`
 	Step      int      `json:"step"`
 	WiFi      string   `json:"wifi"`      // the phone's Wi-Fi name
@@ -115,5 +117,6 @@ type Backend interface {
 	SetSettings(Settings) // ignores the connection's addresses unless Idle
 	ClearLog()
 	CloseGuide()
-	Show(scene string) // only for test data
+	Newer(release string) // tells about it when it is higher than this version
+	Show(scene string)    // only for test data
 }

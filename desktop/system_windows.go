@@ -43,6 +43,21 @@ func cleanUp() {
 	}
 }
 
+// openPage opens a web page in the user's browser. This app runs as administrator, and the browser
+// should not: Explorer passes the page on to the one that runs as the user.
+func openPage(address string) error {
+	folder, err := windows.GetSystemWindowsDirectory()
+	if err != nil {
+		return err
+	}
+	c := exec.Command(filepath.Join(folder, "explorer.exe"), address)
+	if err := c.Start(); err != nil {
+		return err
+	}
+	go c.Wait()
+	return nil
+}
+
 func waitFor(pid int) {
 	if p, err := windows.OpenProcess(windows.SYNCHRONIZE, false, uint32(pid)); err == nil {
 		windows.WaitForSingleObject(p, uint32((10 * time.Second).Milliseconds()))

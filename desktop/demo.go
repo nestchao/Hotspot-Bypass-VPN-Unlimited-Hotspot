@@ -23,7 +23,7 @@ type Demo struct {
 func NewDemo() *Demo {
 	d := &Demo{}
 	d.s = State{
-		Test: true, System: runtime.GOOS, Stage: Idle, WiFi: "DIRECT-HotspotBypass", FirstTime: true, CanStart: true,
+		Test: true, System: runtime.GOOS, Version: "6.2.0", Stage: Idle, WiFi: "DIRECT-HotspotBypass", FirstTime: true, CanStart: true,
 		Share: Share{
 			Possible: runtime.GOOS == "windows", Stage: ShareOff, Mode: "wifi",
 			Cables: []Cable{{"a", "Ethernet"}, {"b", "USB network adapter"}}, Cable: "a",
@@ -218,6 +218,8 @@ func (d *Demo) Show(scene string) {
 			if d.s.Problem == NoVPN {
 				d.s.Details = "The network adapter could not be made."
 			}
+		case "update":
+			d.s.Newer = "6.3.0"
 		case "offline":
 			d.s.Offline = d.s.Stage == Connected && !d.s.Offline
 		case "away":

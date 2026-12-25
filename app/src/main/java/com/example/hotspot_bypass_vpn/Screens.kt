@@ -68,6 +68,9 @@ internal data class Ui(
     val autostartOff: Boolean = false,
     val coach: CoachPath = CoachPath.DONE,
     val log: List<String> = emptyList(),
+    val version: String = "",
+    val newer: String? = null, // the version that can be downloaded
+    val newerLater: Boolean = false, // the user closed the message about it
     val showCode: Boolean = false
 )
 
@@ -89,6 +92,8 @@ internal interface Actions {
     fun reconnect() {}
     fun joined() {}
     fun openSettings(action: String) {}
+    fun download() {}
+    fun notNow() {}
     fun credentials(): WifiCredentials = WifiCredentials(WifiCredentials.DEFAULT_SSID, "k7mp4x9t")
     fun save(credentials: WifiCredentials) {}
 }
@@ -134,12 +139,28 @@ internal fun App(ui: Ui, act: Actions) {
                                         )
                                     }
                                 }
+                                if (ui.newer != null && !ui.newerLater) UpdateCard(ui.newer, ui, act)
                                 if (ui.tab == 0) ShareScreen(ui, act) else ConnectScreen(ui, act)
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun UpdateCard(newer: String, ui: Ui, act: Actions) {
+    AppCard(LocalLook.current.soft) {
+        Text("Update available", Modifier.padding(top = 12.dp), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text(
+            "Version $newer is here. You have ${ui.version}. After the download, open the file to install it.",
+            Modifier.padding(top = 2.dp), fontSize = 15.sp, lineHeight = 21.sp
+        )
+        Row(Modifier.offset(x = (-8).dp).padding(vertical = 2.dp), Arrangement.spacedBy(12.dp)) {
+            LinkButton("Download", icon = Pic.down, onClick = act::download)
+            LinkButton("Later", onClick = act::notNow)
         }
     }
 }
@@ -518,6 +539,12 @@ private fun SettingsScreen(ui: Ui, act: Actions) {
         Spacer(Modifier.height(18.dp))
         MainButton("SAVE", enabled = problem == null) { act.save(WifiCredentials(ssid, password)) }
         Spacer(Modifier.height(14.dp))
+    }
+
+    AppCard {
+        Item("Version ${ui.version}", if (ui.newer != null) "Version ${ui.newer} is here" else "The app tells you when there is a new one. It asks GitHub once a day.") {
+            if (ui.newer != null) LinkButton("Download", icon = Pic.down, onClick = act::download)
+        }
     }
 
     val clipboard = LocalClipboardManager.current

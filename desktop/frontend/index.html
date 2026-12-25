@@ -23,6 +23,9 @@
     <button data-go="settings">Settings</button>
   </nav>
 
+  <div class="update" id="update"><div><b>Update available</b><small id="updatetext"></small></div>
+    <button class="link" id="later">Later</button><button class="main" data-do="download">Download</button></div>
+
   <section id="form">
     <header><h1 tabindex="-1">Connect to your phone</h1>
     <p>On the phone, open the app and tap START SERVICE. Copy the Wi-Fi name and password it shows.</p></header>
@@ -121,6 +124,7 @@
       <div class="item"><div><b id="startuptext"></b><small id="startupnote"></small></div><button class="switch" role="switch" data-setting="startup" aria-labelledby="startuptext"></button></div>
       <div class="item"><div><b>Connect automatically</b><small>When your phone is found</small></div><button class="switch" role="switch" data-setting="auto" aria-label="Connect automatically"></button></div>
       <div class="item"><div><label for="theme">Colours</label><small>Light, dark, or the same as your system</small></div><select id="theme"><option value="system">Same as system</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+      <div class="item"><div><b id="version"></b><small id="versionnote"></small></div><button class="link" id="getnewer" data-do="download">Download</button></div>
     </div>
     <div class="advanced"><h2>Advanced</h2><p id="advancednote"></p>
       <div class="fields">
@@ -152,7 +156,7 @@
 </div>
 
 <footer id="test"><b>Test data</b><span>Nothing on this laptop changes. Show:</span>
-  <button data-show="first">First time</button><button data-show="ready">Ready</button><button data-show="connected">Connected</button><button data-show="offline">No internet</button><button data-show="failed">Next problem</button><button data-show="away">Phone stops answering</button><button data-show="back">Phone answers again</button>
+  <button data-show="first">First time</button><button data-show="ready">Ready</button><button data-show="connected">Connected</button><button data-show="offline">No internet</button><button data-show="failed">Next problem</button><button data-show="away">Phone stops answering</button><button data-show="back">Phone answers again</button><button data-show="update">Update</button>
 </footer>
 </body>
 </html>

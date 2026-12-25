@@ -155,6 +155,16 @@ try {
   await type('theme', 'dark'); await until(`document.documentElement.dataset.theme === 'dark'`, 'dark colours'); await look('12-settings-dark');
   for (const [scene, name] of [['first', 'form'], ['ready', 'ready'], ['connected', 'connected'], ['away', 'noanswer'], ['failed', 'failed']]) { await click(`[data-show=${scene}]`); await at(name); await look('13-dark-' + name); }
   await click('[data-show=ready]'); await at('ready'); await click('#other'); await at('form'); await click('#back'); await at('ready');
+  // a newer version
+  ok(!await js(`document.querySelector('#update').checkVisibility()`), 'no message without an update');
+  await click('nav [data-go=settings]'); await at('settings'); ok(await js(`document.querySelector('#version').textContent`) === 'Version 6.2.0' && !await js(`document.querySelector('#getnewer').checkVisibility()`), 'names its own version');
+  await click('[data-show=connected]'); await click('[data-show=update]'); await until(`document.querySelector('#update').checkVisibility() && document.querySelector('#updatetext').textContent.includes('6.3.0')`, 'tells about a newer version'); await look('15-update-dark');
+  await click('#update [data-do=download]'); ok((await state()).stage === 'connected', 'the download leaves the connection alone');
+  await type('theme', 'light'); await sleep(100); await look('15-update');
+  await call('Emulation.setDeviceMetricsOverride', { width: 844, height: 561, deviceScaleFactor: 1, mobile: false }); await look('15-update-small'); await call('Emulation.clearDeviceMetricsOverride');
+  await click('#later'); await until(`!document.querySelector('#update').checkVisibility()`, 'the message closes');
+  await click('nav [data-go=settings]'); await at('settings'); ok(await js(`document.querySelector('#getnewer').checkVisibility()`), 'the settings still offer it'); await look('15-update-settings');
+  await click('nav [data-go=connection]');
   // the smallest window
   await call('Emulation.setDeviceMetricsOverride', { width: 844, height: 561, deviceScaleFactor: 1, mobile: false });
   await type('theme', 'light');

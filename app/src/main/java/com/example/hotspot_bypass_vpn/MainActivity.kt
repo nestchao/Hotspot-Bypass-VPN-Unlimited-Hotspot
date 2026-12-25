@@ -25,6 +25,9 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import java.io.IOException
+import java.net.InetSocketAddress
+import java.net.Proxy
 import kotlin.concurrent.thread
 
 private const val VPN_START_TIMEOUT_MS = 10_000L
@@ -59,6 +62,11 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
     // When the VPN was asked to start, or null once the service has answered. See syncServiceStates.
     private var vpnStartedAt: Long? = null
 
+    private lateinit var updates: Updates
+    private var newer = mutableStateOf<String?>(null)
+    private var newerLater = mutableStateOf(false)
+    private var askingForUpdate = false
+
     // What the running service says about itself, while this screen is open.
     private var live = mutableStateOf<Live?>(null)
     private val speed = SpeedMeter()
@@ -83,6 +91,9 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
 
         // Load saved band preference
         selectedBand.intValue = getSharedPreferences("bypass_vpn_prefs", Context.MODE_PRIVATE).getInt("selected_band", 1)
+
+        updates = Updates(this)
+        showUpdate()
 
         coachPath.value = loadCoachPath(this)
         // A connected device opens on its own page.
@@ -120,7 +131,8 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
         page = page.value, tab = selectedTab.intValue, sharing = isHostRunning.value, details = hostInfoState.value,
         vpn = isClientRunning.value, vpnReady = isVpnReady.value, onHostWifi = onHostWifi.value && !isHostRunning.value, live = live.value,
         band = selectedBand.intValue, ownBand = ownWifiBand.value, address = clientIp.value, port = clientPort.value,
-        problem = vpnProblem.value, autostartOff = autostartOff.value, coach = coachPath.value, log = logState.toList()
+        problem = vpnProblem.value, autostartOff = autostartOff.value, coach = coachPath.value, log = logState.toList(),
+        version = updates.own, newer = newer.value, newerLater = newerLater.value
     )
 
     private val actions = object : Actions {
@@ -146,6 +158,17 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
         override fun reconnect() = handleReconnectVPN()
         override fun joined() { onHostWifi.value = true }
         override fun openSettings(action: String) = this@MainActivity.openSettings(action)
+        override fun download() {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(NEWEST_APK)))
+            } catch (e: ActivityNotFoundException) {
+                Toast.makeText(this@MainActivity, "Open $NEWEST_APK in a browser.", Toast.LENGTH_LONG).show()
+            }
+        }
+        override fun notNow() {
+            updates.notNow()
+            showUpdate()
+        }
         override fun credentials() = WifiCredentials.loadOrCreate(this@MainActivity)
         override fun save(credentials: WifiCredentials) {
             WifiCredentials.save(this@MainActivity, credentials)
@@ -160,6 +183,28 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
     private fun setCoachPath(path: CoachPath) {
         coachPath.value = path
         saveCoachPath(this, path)
+    }
+
+    private fun showUpdate() {
+        newer.value = updates.newer
+        newerLater.value = updates.later
+    }
+
+    /** Asks at most once a day. Without internet it stays quiet and asks again when the app is opened. */
+    private fun lookForUpdate() {
+        if (askingForUpdate || !updates.isDue) return
+        askingForUpdate = true
+        // This app does not use its own VPN, so on the other phone's Wi-Fi it asks through that phone.
+        val port = clientPort.value.toIntOrNull()?.takeIf { it in 1..65535 } ?: 8080
+        val proxy = if (isVpnReady.value) Proxy(Proxy.Type.SOCKS, InetSocketAddress.createUnresolved(clientIp.value.trim(), port)) else Proxy.NO_PROXY
+        thread {
+            val found = try { newestVersion(proxy) } catch (e: IOException) { null }
+            runOnUiThread {
+                askingForUpdate = false
+                if (found != null) updates.found(found)
+                showUpdate()
+            }
+        }
     }
 
     private fun closeCoach() = setCoachPath(CoachPath.DONE)
@@ -365,6 +410,7 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
             isClientRunning.value = problem == null
             isVpnReady.value = problem == null
             saveVpnWanted(this@MainActivity, problem == null)
+            if (problem == null) lookForUpdate()
         }
     }
 
@@ -390,6 +436,8 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
         ContextCompat.registerReceiver(this, liveReceiver, IntentFilter(LiveReport.ANSWER), ContextCompat.RECEIVER_NOT_EXPORTED)
         answeredAt = SystemClock.elapsedRealtime()
         liveHandler.post(askForLive)
+        showUpdate()
+        lookForUpdate()
     }
 
     private val askForLive = object : Runnable {

@@ -82,6 +82,10 @@ nav { display: flex; gap: 4px; margin-left: -18px; }
 nav button { min-height: 44px; padding: 0 18px; border-radius: 22px; color: var(--mute); font-weight: 600; }
 nav button:hover { color: var(--ink); }
 nav button[aria-current=page] { background: var(--soft); color: var(--acc); }
+.update { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 10px 12px 10px 20px; border-radius: 18px; background: var(--soft); }
+.update > div { flex: 1 1 220px; }
+.update small { color: inherit; }
+.update .main { min-height: 44px; padding: 0 22px; border-radius: 14px; font-size: 16px; }
 main > section, #join { flex: 1 0 auto; display: flex; flex-direction: column; gap: 20px; }
 header p { margin-top: 8px; max-width: 520px; font-size: 17px; line-height: 1.45; color: var(--mute); }
 .card { background: var(--card); border-radius: 18px; padding: 4px 20px; }

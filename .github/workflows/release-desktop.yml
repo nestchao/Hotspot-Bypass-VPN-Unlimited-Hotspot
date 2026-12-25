@@ -67,6 +67,8 @@ jobs:
       - name: Run unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
       - name: Build APK
+        env:
+          APP_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: ./gradlew --no-daemon assembleRelease -PperPhoneType
       - name: Show the signing key
         env:
@@ -99,6 +101,11 @@ jobs:
           aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n1)aapt2"
           "$aapt2" dump badging dist/Hotspot-Bypass-VPN.apk > "$RUNNER_TEMP/badging.txt"
           head -n1 "$RUNNER_TEMP/badging.txt"
+          # The app compares its own version with the newest release to tell about updates.
+          if [[ "$GITHUB_REF" == refs/tags/v* ]] && ! grep -qF "versionName='${GITHUB_REF_NAME#v}'" "$RUNNER_TEMP/badging.txt"; then
+            echo "::error::The APK does not have the version of the tag"
+            exit 1
+          fi
           if grep -q '^application-debuggable' "$RUNNER_TEMP/badging.txt"; then
             echo "::error::The APK is a debug build"
             exit 1

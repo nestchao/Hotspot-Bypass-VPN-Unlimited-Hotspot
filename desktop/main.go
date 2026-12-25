@@ -28,13 +28,37 @@ var files embed.FS
 type App struct {
 	Backend
 	ctx     context.Context
+	online  chan struct{} // gets a value when the phone's internet can be used
 	closing atomic.Bool
 	closed  atomic.Bool
 }
 
 func (a *App) start(ctx context.Context) {
 	a.ctx = ctx
-	a.Watch(func(s State) { runtime.EventsEmit(ctx, "state", s) })
+	last := Idle
+	a.Watch(func(s State) {
+		runtime.EventsEmit(ctx, "state", s)
+		if s.Stage == Connected && last != Connected {
+			select {
+			case a.online <- struct{}{}:
+			default:
+			}
+		}
+		last = s.Stage
+	})
+	if version != "" && version != "0.0.0" && !a.State().Test {
+		go lookForUpdates(ctx, a.online, func(ctx context.Context) (string, error) { return newest(ctx, releases) }, a.Newer)
+	}
+}
+
+// Download opens the page with the newest version in the user's browser.
+func (a *App) Download() {
+	if a.State().Test {
+		return
+	}
+	if openPage(downloads) != nil {
+		runtime.BrowserOpenURL(a.ctx, downloads)
+	}
 }
 
 // SetSettings also gives the window frame the chosen colours.
@@ -108,7 +132,7 @@ func main() {
 	if *pid != 0 {
 		waitFor(*pid)
 	}
-	app := &App{}
+	app := &App{online: make(chan struct{}, 1)}
 	switch {
 	case *test:
 		app.Backend = NewDemo()
