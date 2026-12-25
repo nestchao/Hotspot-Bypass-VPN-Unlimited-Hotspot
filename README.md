@@ -98,6 +98,7 @@ Your phone opens a **Wi-Fi Direct** network and a local **SOCKS5 proxy** instead
 | Platform | File | Requirements |
 |---|---|---|
 | **Android** (host and client) | [Hotspot-Bypass-VPN.apk](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot-Bypass-VPN.apk) | Android 7.0+, Wi-Fi Direct |
+| **Android**, smaller | [Hotspot-Bypass-VPN-arm64.apk](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot-Bypass-VPN-arm64.apk) | The same app for 64-bit ARM phones, which most are |
 | **Windows** installer | [HotspotBypassVPNSetup.exe](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/HotspotBypassVPNSetup.exe) | Windows 10/11 64-bit, admin rights |
 | **Windows** portable | [Hotspot_Bypass_VPN_Windows.zip](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot_Bypass_VPN_Windows.zip) | Extract fully before running |
 | **Windows ARM64** portable | [Hotspot_Bypass_VPN_Windows_ARM64.zip](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot_Bypass_VPN_Windows_ARM64.zip) | Windows 11 on ARM (Snapdragon X etc.). Extract fully before running |
