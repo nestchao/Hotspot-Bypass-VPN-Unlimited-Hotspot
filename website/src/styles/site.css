@@ -24,32 +24,33 @@ a.lang-link:hover { color: var(--fg); border-color: var(--dim); }
 html[lang="zh-CN"] .page-head h1 { letter-spacing: 0; line-height: 1.2; }
 .page-body { padding-top: clamp(16px, 3vw, 32px); }
 
-/* Windows client mock-up (matches the v6 CustomTkinter layout) */
-.winmock { --w-bg: #0f1621; --w-card: #172131; --w-line: #273650; --w-fg: #e7edf5; --w-muted: #8796a8; --w-accent: #1f7ae0; --w-ok: #23b885;
+/* The laptop app's window */
+.winmock { --w-bg: #f2f5fa; --w-card: #fff; --w-line: #ccd4e1; --w-fg: #121a2a; --w-muted: #4b5668; --w-accent: #1d56d8;
   border-radius: 14px; overflow: hidden; background: var(--w-bg); border: 1px solid var(--w-line); box-shadow: 0 50px 90px -30px var(--shadow), 0 0 0 6px var(--bezel-ring); color: var(--w-fg); font: 400 12px/1.4 "Segoe UI", var(--font-body); text-align: left; }
-.winmock .bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #0b111a; border-bottom: 1px solid var(--w-line); font-size: 11px; color: var(--w-muted); }
+.winmock small { display: block; font-size: 10.5px; }
+.winmock .bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #fff; border-bottom: 1px solid var(--w-line); font-size: 11px; }
 .winmock .bar i { width: 14px; height: 14px; border-radius: 4px; background: var(--w-accent); }
 .winmock .bar span:last-child { margin-left: auto; letter-spacing: 6px; }
-.winmock .body { padding: 14px; display: grid; gap: 10px; }
-.winmock .head b { display: block; font-size: 17px; font-weight: 700; }
-.winmock .head small { color: var(--w-accent); font-weight: 700; font-size: 9px; letter-spacing: .08em; }
-.winmock .head p { color: var(--w-muted); font-size: 10.5px; }
-.winmock .card { background: var(--w-card); border: 1px solid var(--w-line); border-radius: 11px; padding: 12px; display: grid; gap: 8px; transition: border-color .3s, opacity .3s; }
-.winmock .card.dim { opacity: .55; }
-.winmock .card.focus { border-color: var(--w-accent); }
-.winmock .eb { color: var(--w-accent); font-size: 9px; font-weight: 700; letter-spacing: .06em; }
-.winmock .ct { font-size: 14px; font-weight: 700; }
-.winmock .fields { display: grid; grid-template-columns: 1.6fr 1fr; gap: 8px; }
-.winmock .fields label { display: grid; gap: 3px; color: var(--w-muted); font-size: 10px; }
-.winmock .fields span { display: block; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--w-line); background: var(--w-bg); color: var(--w-fg); font: 500 11.5px/1.2 var(--font-mono); }
-.winmock .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.winmock .b { padding: 7px; border-radius: 7px; text-align: center; font-weight: 700; font-size: 11px; border: 1px solid var(--w-line); }
-.winmock .b.on { background: var(--w-accent); border-color: var(--w-accent); color: #fff; }
-.winmock .seg { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; border-radius: 8px; background: #263448; gap: 3px; }
-.winmock .seg span { text-align: center; padding: 5px; border-radius: 6px; color: var(--w-muted); font-size: 11px; }
-.winmock .seg span.on { background: #364960; color: var(--w-fg); }
-.winmock .status { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 7px; background: #1e2a3c; font-weight: 600; font-size: 11px; }
-.winmock .status i { width: 8px; height: 8px; border-radius: 50%; background: var(--w-ok); box-shadow: 0 0 8px var(--w-ok); }
+.winmock .body { display: grid; grid-template-columns: minmax(118px, .55fr) 1fr; }
+.winmock .line { margin: 0; padding: 18px 12px; list-style: none; display: grid; gap: 26px; align-content: start; background: var(--w-accent); color: #fff; }
+.winmock .line li { display: flex; align-items: center; gap: 9px; position: relative; }
+.winmock .line i { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #3b6cdd; }
+.winmock .line .on i { background: #fff; }
+.winmock .line .on + .on::before { content: ''; position: absolute; left: 10.5px; bottom: calc(100% - 4px); width: 3px; height: 26px; background: #fff; }
+.winmock b, .winmock strong { color: var(--w-fg); }
+.winmock .line b { display: block; line-height: 1.2; color: #fff; }
+.winmock .line small { color: #dce7ff; }
+.winmock .page { min-width: 0; padding: 18px 16px; display: grid; gap: 10px; align-content: start; }
+.winmock .page p { color: var(--w-muted); font-size: 11px; }
+.winmock .ct { font-size: 19px; line-height: 1.15; }
+.winmock .card { background: var(--w-card); border-radius: 12px; padding: 12px; }
+.winmock .card small { color: var(--w-muted); }
+.winmock .card strong { font-size: 14px; overflow-wrap: anywhere; }
+.winmock .card hr { margin: 8px 0; border: 0; border-top: 1px solid var(--w-line); }
+.winmock .figures { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.winmock .card svg { display: block; width: 100%; height: 44px; margin-top: 8px; fill: none; stroke: var(--w-accent); stroke-width: 2; }
+.winmock .card path { vector-effect: non-scaling-stroke; }
+.winmock .b { justify-self: start; padding: 7px 16px; border-radius: 10px; border: 2px solid var(--w-line); font-weight: 600; font-size: 11.5px; }
 .win-caption { margin-top: 12px; text-align: center; color: var(--dim); font-size: .8rem; }
 
 /* tables, code */

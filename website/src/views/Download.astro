@@ -68,17 +68,14 @@ const hashFiles = [f.apk, f.installer, f.zip, f.zipArm64, f.appimage, f.appimage
           <h4>{dl.build.android}</h4>
           <pre><code>git clone https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot.git
 cd Hotspot-Bypass-VPN-Unlimited-Hotspot
-./gradlew assembleDebug</code></pre>
+./gradlew assembleRelease</code></pre>
           <h4>{dl.build.windows}</h4>
-          <pre><code>cd Hotspot-Bypass-VPN-Unlimited-Hotspot/laptop_proxy
-pip install -r requirements.txt
-python main.py</code></pre>
+          <pre><code>cd Hotspot-Bypass-VPN-Unlimited-Hotspot/desktop
+./build.sh</code></pre>
           <p set:html={dl.build.exe} />
           <h4>{dl.build.linux}</h4>
-          <pre><code>cd Hotspot-Bypass-VPN-Unlimited-Hotspot/laptop_proxy
-python3 -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt
-python main.py</code></pre>
+          <pre><code>cd Hotspot-Bypass-VPN-Unlimited-Hotspot/desktop
+packaging/build-linux.sh</code></pre>
           <p set:html={dl.build.linuxNote} />
         </div>
       </div>

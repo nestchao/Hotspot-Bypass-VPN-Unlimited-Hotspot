@@ -2,15 +2,17 @@ package com.example.hotspot_bypass_vpn
 
 import android.annotation.SuppressLint
 import android.app.*
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.net.wifi.WifiManager
 import android.net.wifi.p2p.WifiP2pConfig
 import android.net.wifi.p2p.WifiP2pManager
 import android.os.*
 import androidx.annotation.RequiresApi
-import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import android.util.Log
 
 // 2437 MHz = 2.4 GHz channel 6 | 5180 MHz = 5 GHz channel 36
@@ -45,6 +47,20 @@ class HostService : Service() {
     private var preferredBand = 1 // 1 for 2.4GHz, 2 for 5GHz
     private var credentials: WifiCredentials? = null
 
+    private val traffic = Traffic()
+    private var live: LiveReport? = null
+    private var usage: Usage? = null
+    private var devices = 0
+    private var addresses: List<String?>? = null
+    private var looked = 0L
+    private var wifiName: String? = null
+    private var sharingSince: Long? = null
+
+    // Comes when sharing starts and whenever a device joins or leaves.
+    private val groupChanged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = lookAtGroup()
+    }
+
     companion object {
         var isServiceRunning = false
     }
@@ -53,6 +69,9 @@ class HostService : Service() {
         super.onCreate()
         p2pManager = getSystemService(Context.WIFI_P2P_SERVICE) as WifiP2pManager
         p2pChannel = p2pManager.initialize(applicationContext, mainLooper, null)
+        ContextCompat.registerReceiver(
+            this, groupChanged, IntentFilter(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION), ContextCompat.RECEIVER_NOT_EXPORTED
+        )
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -65,7 +84,7 @@ class HostService : Service() {
             return START_NOT_STICKY
         }
 
-        val notification = createNotification("Host is active")
+        val notification = notification()
 
         if (isServiceRunning) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -98,8 +117,10 @@ class HostService : Service() {
         acquireLocks()
 
         if (proxyServer == null) {
-            proxyServer = ProxyServer()
+            usage = Usage(this, Notice.SHARING, traffic)
+            proxyServer = ProxyServer(traffic)
             proxyServer?.start()
+            live = LiveReport(this, LiveReport.SHARING, traffic, DelayProbe(), usage, ::joined)
         }
 
         setupWifiDirectGroup()
@@ -145,7 +166,7 @@ class HostService : Service() {
 
             p2pManager.createGroup(p2pChannel, config, object : WifiP2pManager.ActionListener {
                 override fun onSuccess() {
-                    updateNotification("✓ Sharing Active")
+                    sharingStarted()
                 }
                 override fun onFailure(reason: Int) {
                     // Sharing is not allowed on every channel a router may use.
@@ -169,10 +190,11 @@ class HostService : Service() {
     private fun createLegacyGroup() {
         p2pManager.createGroup(p2pChannel, object : WifiP2pManager.ActionListener {
             override fun onSuccess() {
-                updateNotification("✓ Sharing Active (Auto Password)")
+                sharingStarted()
             }
             override fun onFailure(reason: Int) {
-                updateNotification("✗ Failed to create group")
+                Log.e("HostService", "Legacy group failed ($reason)")
+                if (isServiceRunning) Notice.SHARING.show(this@HostService, "Sharing didn't start", "Tap to open the app, then stop and start sharing again.")
             }
         })
     }
@@ -191,28 +213,53 @@ class HostService : Service() {
         super.onTaskRemoved(rootIntent)
     }
 
-    private fun createNotification(content: String): Notification {
-        val channelId = "host_service_channel"
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(channelId, "Host Service", NotificationManager.IMPORTANCE_LOW)
-            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-        }
-
-        val stopIntent = Intent(this, HostService::class.java).apply { action = "STOP" }
-        val stopPendingIntent = PendingIntent.getService(this, 0, stopIntent, PendingIntent.FLAG_IMMUTABLE)
-
-        return NotificationCompat.Builder(this, channelId)
-            .setContentTitle("Hotspot Bypass Host")
-            .setContentText(content)
-            .setSmallIcon(android.R.drawable.ic_menu_share)
-            .setOngoing(true)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop Sharing", stopPendingIntent)
-            .build()
+    private fun sharingStarted() {
+        if (!isServiceRunning) return // Stopped in the meantime.
+        if (sharingSince == null) sharingSince = System.currentTimeMillis()
+        Notice.SHARING.show(this)
+        lookAtGroup()
     }
 
-    private fun updateNotification(content: String) {
-        val notification = createNotification(content)
-        getSystemService(NotificationManager::class.java).notify(2, notification)
+    /** For the list in the app, which asks once a second while it is open. */
+    private fun joined(): List<Joined> {
+        val now = SystemClock.elapsedRealtime()
+        if (now - looked > 3_000) {
+            looked = now
+            lookAtGroup()
+        }
+        return joinedDevices(devices, addresses, proxyServer?.clients.orEmpty())
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun lookAtGroup() {
+        try {
+            p2pManager.requestGroupInfo(p2pChannel) { group ->
+                if (group?.isGroupOwner != true || !isServiceRunning || sharingSince == null) return@requestGroupInfo
+                // A device gets its address a moment after it has joined.
+                val before = addresses
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) addresses = group.clientList.map { it.ipAddress?.hostAddress }
+                proxyServer?.clients?.let { forgetNames(it, before, addresses, group.clientList.size) }
+                if (group.clientList.size == devices && group.networkName == wifiName) return@requestGroupInfo
+                devices = group.clientList.size
+                wifiName = group.networkName
+                Notice.SHARING.show(this)
+            }
+        } catch (_: SecurityException) {
+            // Without the permission the notification only leaves out the name and the number.
+        }
+    }
+
+    private fun Notice.show(context: Context) =
+        context.getSystemService(NotificationManager::class.java).notify(id, notification())
+
+    private fun notification(): Notification {
+        val since = sharingSince ?: return Notice.SHARING.build(this, "Starting to share…", "This takes a few seconds.")
+        val joined = when (devices) {
+            0 -> "No device has joined yet"
+            1 -> "1 device joined"
+            else -> "$devices devices joined"
+        }
+        return Notice.SHARING.build(this, "Sharing is on", listOfNotNull(wifiName, joined).joinToString(" · "), since)
     }
 
     private fun acquireLocks() {
@@ -250,11 +297,16 @@ class HostService : Service() {
         // The system can destroy the service without a STOP intent. Shut the proxy down here too,
         // so its threads and sockets do not outlive the service. stop() is safe to call twice.
         stopProxyServer()
+        unregisterReceiver(groupChanged)
         isServiceRunning = false
         super.onDestroy()
     }
 
     private fun stopProxyServer() {
+        live?.close()
+        live = null
+        usage?.close()
+        usage = null
         proxyServer?.stop()
         proxyServer = null
     }

@@ -1,30 +1,24 @@
 ---
-// Drawing of the v6.0.0 Windows client ("Connect & Share"), built from the labels in laptop_proxy/main.py.
+// Drawing of the laptop app's window, built from the labels in desktop/frontend.
 import { t, type Lang } from '../i18n';
 interface Props { lang: Lang; focus: 'connect' | 'share' }
 const { lang, focus } = Astro.props;
 const w = t(lang).win;
+const share = focus === 'share';
+const line = w.line.map(([name, words], i) => ({ name, words: share && i > 1 ? w.shareLine[i - 2] : words, on: share || i < 3 }));
 ---
-<div class="winmock" role="img" aria-label={`${w.title}: ${w.c1title}, ${w.c2title}`}>
+<div class="winmock" role="img" aria-label={`Hotspot Bypass VPN: ${share ? w.shareTitle : w.title}`}>
   <div class="bar"><i></i><span>Hotspot Bypass VPN</span><span>–□×</span></div>
   <div class="body">
-    <div class="head"><small>{w.tag}</small><b>{w.title}</b><p>{w.flow}</p></div>
-    <div class:list={['card', focus === 'connect' ? 'focus' : 'dim']}>
-      <span class="eb">{w.c1eyebrow}</span>
-      <span class="ct">{w.c1title}</span>
-      <div class="fields">
-        <label>{w.ip}<span>192.168.49.1</span></label>
-        <label>{w.port}<span>8080</span></label>
-      </div>
-      <div class="status"><i></i>{w.connected}</div>
-    </div>
-    <div class:list={['card', focus === 'share' ? 'focus' : 'dim']}>
-      <span class="eb">{w.c2eyebrow}</span>
-      <span class="ct">{w.c2title}</span>
-      <div class="seg"><span class="on">{w.wifi}</span><span>{w.eth}</span></div>
-      {focus === 'share'
-        ? <div class="status"><i></i>{w.sharing}</div>
-        : <div class="b">{w.share}</div>}
+    <ol class="line">{line.map((n) => <li class:list={{ on: n.on }}><i></i><span><b>{n.name}</b><small>{n.words}</small></span></li>)}</ol>
+    <div class="page">
+      <b class="ct">{share ? w.shareTitle : w.title}</b>
+      <p>{share ? w.shareSub : w.sub}</p>
+      {share
+        ? <div class="card"><small>{w.wifi}</small><strong>LAPTOP-HOTSPOT</strong><hr /><small>{w.password}</small><strong>4j7R921k</strong></div>
+        : <div class="card"><div class="figures"><span><small>{w.delay}</small><strong>48 ms</strong></span><span><small>{w.down}</small><strong>24 Mbps</strong></span><span><small>{w.up}</small><strong>6.2 Mbps</strong></span></div>
+            <svg viewBox="0 0 200 44" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30L10 27L20 31L30 26L40 29L50 24L60 30L70 28L80 31L90 25L100 28L110 22L120 29L130 27L140 30L150 26L160 29L170 25L180 28L190 26L200 29" /></svg></div>}
+      <span class="b">{share ? w.stop : w.disconnect}</span>
     </div>
   </div>
 </div>

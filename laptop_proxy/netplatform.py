@@ -23,6 +23,8 @@ import tempfile
 import time
 import zipfile
 
+import linux_helper
+
 TUN2SOCKS_VERSION = "2.5.2"
 TUN2SOCKS_BASE = (
     "https://github.com/xjasonlyu/tun2socks/releases/download/"
@@ -64,9 +66,10 @@ class NetBackend:
     tun2socks_name = ""
     creationflags = 0
 
-    def __init__(self, log, bin_dir):
+    def __init__(self, log, bin_dir, dns=linux_helper.DNS):
         self.log = log
         self.bin_dir = bin_dir
+        self.dns = dns
 
     # -- dependencies ---------------------------------------------------
     @property
@@ -168,7 +171,8 @@ class NetBackend:
             t2s_exe,
             "-device", f"tun://{self.device}",
             "-proxy", f"socks5://{phone_ip}:{phone_port}",
-            "-loglevel", "warning",
+            # "warning" names every site that cannot be reached.
+            "-loglevel", "error",
         ]
 
     def popen_kwargs(self):
@@ -238,11 +242,16 @@ class WindowsNet(NetBackend):
         )
         subprocess.run(
             ["netsh", "interface", "ip", "set", "dns",
-             f"name={self.device}", "static", "8.8.8.8"],
+             # Without "validate=no", Windows refuses a server it cannot reach yet.
+             f"name={self.device}", "static", self.dns, "validate=no"],
             check=True, capture_output=True,
         )
 
+    # Together these cover all of IPv6 and are more specific than a default route.
+    IPV6_ROUTES = ("::/1", "8000::/1")
+
     def add_routes(self):
+        self._add_ipv6_routes()
         subprocess.run(
             ["route", "add", "0.0.0.0", "mask", "128.0.0.0",
              "10.0.0.1", "metric", "1"],
@@ -254,7 +263,31 @@ class WindowsNet(NetBackend):
             check=True, capture_output=True,
         )
 
+    def _add_ipv6_routes(self):
+        """Send IPv6 into the tunnel too, so it cannot leave over another connection.
+
+        The routes belong to the VPN adapter: Windows drops them when it goes away,
+        and store=active keeps them from surviving a reboot.
+        """
+        for route in self.IPV6_ROUTES:
+            result = subprocess.run(
+                ["netsh", "interface", "ipv6", "add", "route", route,
+                 f"interface={self.device}", "metric=1", "store=active"],
+                capture_output=True,
+            )
+            if result.returncode != 0:
+                # Expected when IPv6 is switched off on this computer.
+                self.log("Warning: IPv6 was not routed into the VPN. If this computer "
+                         "uses IPv6, that traffic may bypass the VPN.")
+                return
+
     def clean_routes(self):
+        for route in self.IPV6_ROUTES:
+            subprocess.run(
+                ["netsh", "interface", "ipv6", "delete", "route", route,
+                 f"interface={self.device}", "store=active"],
+                capture_output=True,
+            )
         subprocess.run(
             ["route", "delete", "0.0.0.0", "mask", "128.0.0.0"],
             capture_output=True,
@@ -276,8 +309,8 @@ class LinuxNet(NetBackend):
     device = "hbvpn0"
     tun2socks_name = "tun2socks"
 
-    def __init__(self, log, bin_dir):
-        super().__init__(log, bin_dir)
+    def __init__(self, log, bin_dir, dns=linux_helper.DNS):
+        super().__init__(log, bin_dir, dns)
         # The device is persistent and survives tun2socks restarts, so the
         # password prompt is only needed once per connection.
         self._prepared = False
@@ -374,7 +407,7 @@ class LinuxNet(NetBackend):
     def prepare(self):
         if self._prepared:
             return
-        self._run_helper("up", str(os.getuid()))
+        self._run_helper("up", str(os.getuid()), self.dns)
         self._prepared = True
 
     def wait_for_adapter(self, process):
@@ -392,10 +425,24 @@ class LinuxNet(NetBackend):
             time.sleep(1)
         return False
 
+    def _ipv6_blocked(self):
+        try:
+            result = subprocess.run(
+                ["ip", "-6", "route", "show", "type", "unreachable"],
+                capture_output=True, text=True,
+            )
+        except OSError:
+            return False
+        blocked = {line.split()[1] for line in (result.stdout or "").splitlines()
+                   if line.startswith("unreachable ") and " metric 1 " in line + " "}
+        return bool(blocked & {"::/1", "8000::/1"})
+
     def teardown(self):
         self._prepared = False
-        # Avoid an unnecessary password prompt when nothing was set up.
-        if not os.path.exists(f"/sys/class/net/{self.device}"):
+        # Avoid an unnecessary password prompt when nothing was set up. The IPv6 block is
+        # separate from the device and can outlive it.
+        if (not os.path.exists(f"/sys/class/net/{self.device}")
+                and not self._ipv6_blocked()):
             return
         try:
             self._run_helper("down", timeout=60)
@@ -405,11 +452,11 @@ class LinuxNet(NetBackend):
             self.log(f"Could not remove the VPN interface: {error}")
 
 
-def create_backend(log, bin_dir):
+def create_backend(log, bin_dir, dns=linux_helper.DNS):
     if sys.platform == "win32":
-        return WindowsNet(log, bin_dir)
+        return WindowsNet(log, bin_dir, dns)
     if sys.platform.startswith("linux"):
-        return LinuxNet(log, bin_dir)
+        return LinuxNet(log, bin_dir, dns)
     raise RuntimeError(
         f"The desktop client does not support {sys.platform} yet; "
         "supported platforms are Windows and Linux."

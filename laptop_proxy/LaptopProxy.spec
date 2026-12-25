@@ -10,6 +10,8 @@ APP_NAME = os.environ.get("HBV_APP_NAME", "Hotspot_Bypass_VPN_Windows")
 
 datas = []
 datas += collect_data_files('customtkinter')
+# The how-to page and its videos, opened by the "How to use" button.
+datas.append(('../website/public/howto', 'howto'))
 if sys.platform.startswith('linux'):
     # LinuxNet calls the helper through pkexec; the build script also installs
     # it next to the executable as hotspot-bypass-net.

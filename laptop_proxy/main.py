@@ -10,8 +10,11 @@ import os
 import time
 import subprocess
 import urllib.request
+import webbrowser
+from pathlib import Path
 from urllib.parse import urlparse
 import platform
+from linux_helper import DNS as DEFAULT_DNS, parse_dns
 from netplatform import create_backend
 
 # --- Platform specific imports ---
@@ -137,7 +140,8 @@ class TunManager:
     Manages the tun2socks process and the platform TUN device.
     Captures 100% of the PC's traffic through a virtual network adapter.
     """
-    def __init__(self, phone_ip, phone_port, local_port, log_fn, on_tunnel_lost=None):
+    def __init__(self, phone_ip, phone_port, local_port, log_fn, on_tunnel_lost=None,
+                 dns=DEFAULT_DNS):
         self.on_tunnel_lost = on_tunnel_lost
         self.phone_ip = phone_ip
         self.phone_port = phone_port
@@ -150,7 +154,7 @@ class TunManager:
         # Bumped each time monitors start, so monitors from before a restart exit
         # instead of piling up next to the new ones.
         self._monitor_generation = 0
-        self.backend = create_backend(log_fn, BIN_DIR)
+        self.backend = create_backend(log_fn, BIN_DIR, dns)
 
     def _download(self, url):
         with urllib.request.urlopen(url, timeout=30) as response:
@@ -569,6 +573,52 @@ class HttpSocksBridge:
                 try: s.close()
                 except: pass
 
+def guide_page():
+    """The how-to page with videos. It is part of the app, because the laptop has no internet before it connects."""
+    bundled = getattr(sys, "_MEIPASS", None)
+    folder = Path(bundled) / "howto" if bundled else Path(__file__).resolve().parent.parent / "website" / "public" / "howto"
+    return folder / "index.html"
+
+
+def open_guide():
+    """Opens the guide in the browser. Returns False when it is missing or nothing can show it."""
+    page = guide_page()
+    if not page.is_file():
+        return False
+    if IS_WINDOWS:
+        # This app runs as administrator. Explorer opens the page as the normal user, so the browser is not elevated.
+        subprocess.Popen(["explorer.exe", str(page)])
+        return True
+    return webbrowser.open(page.as_uri())
+
+
+# Written once the first-time guide is finished or closed.
+GUIDE_DONE_FILE = os.path.join(CONFIG_DIR, "guide_done")
+
+GUIDE_STEPS = {
+    "wifi": (
+        "1 of 2", "First, join the phone's Wi-Fi",
+        "Tap START SERVICE on the phone to see its Wi-Fi name and password.\n"
+        "\"No internet\" is normal. This card changes when you have joined.",
+    ),
+    "connect": (
+        "2 of 2", "Press this button to start  ↓",
+        "The address is already filled in. The first time takes a little longer.",
+    ),
+}
+
+
+def on_phone_wifi(phone_ip):
+    """Whether this computer has an address in the phone's network. Sends nothing."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect((phone_ip, 9))  # For UDP this only picks the route.
+            own_ip = probe.getsockname()[0]
+    except OSError:
+        return False
+    return own_ip.rsplit(".", 1)[0] == phone_ip.rsplit(".", 1)[0]
+
+
 class App:
     BG = ("#F0F2F7", "#101827")
     CARD = ("#FFFFFF", "#1B2638")
@@ -616,7 +666,13 @@ class App:
         ctk.CTkLabel(
             header, text=f"Android Phone   →   {PLATFORM_NAME} VPN   →   Target Devices",
             font=("Segoe UI", 11), text_color=self.MUTED, anchor="w", height=20
-        ).grid(row=1, column=0, columnspan=2, sticky="w", pady=(2, 0))
+        ).grid(row=1, column=0, sticky="w", pady=(2, 0))
+        self.guide_button = ctk.CTkButton(
+            header, text="▶  How to use", width=108, height=25, font=("Segoe UI", 11, "bold"),
+            fg_color="transparent", hover_color=self.STATUS_BG, border_width=1,
+            border_color=self.ACCENT, text_color=self.ACCENT, command=self._open_guide
+        )
+        self.guide_button.grid(row=1, column=1, sticky="e", pady=(4, 0))
 
         vpn_card = ctk.CTkFrame(
             self.content, fg_color=self.CARD, corner_radius=13,
@@ -680,7 +736,18 @@ class App:
             fg_color=self.INPUT_BG, border_color=self.INPUT_BORDER
         )
         self.local_port.insert(0, "7890")
-        self.local_port.grid(row=1, column=0, sticky="ew", padx=10, pady=(0, 9))
+        self.local_port.grid(row=1, column=0, sticky="ew", padx=(10, 5), pady=(0, 9))
+        self.advanced_frame.grid_columnconfigure(1, weight=1)
+        ctk.CTkLabel(
+            self.advanced_frame, text="DNS server",
+            text_color=self.TEXT, font=("Segoe UI", 10, "bold"), anchor="w", height=18
+        ).grid(row=0, column=1, sticky="w", padx=(5, 10), pady=(8, 2))
+        self.dns = ctk.CTkEntry(
+            self.advanced_frame, height=32, corner_radius=7,
+            fg_color=self.INPUT_BG, border_color=self.INPUT_BORDER
+        )
+        self.dns.insert(0, DEFAULT_DNS)
+        self.dns.grid(row=1, column=1, sticky="ew", padx=(5, 10), pady=(0, 9))
 
         status_row = ctk.CTkFrame(vpn_card, fg_color=self.STATUS_BG, corner_radius=7)
         status_row.grid(row=6, column=0, sticky="ew", padx=16, pady=(12, 12))
@@ -704,7 +771,7 @@ class App:
         self.progress.set(0)
 
         vpn_actions = ctk.CTkFrame(vpn_card, fg_color="transparent")
-        vpn_actions.grid(row=8, column=0, sticky="ew", padx=16, pady=(0, 16))
+        vpn_actions.grid(row=9, column=0, sticky="ew", padx=16, pady=(0, 16))
         vpn_actions.grid_columnconfigure(0, weight=1)
         vpn_actions.grid_columnconfigure(1, weight=1)
         self.btn_start = ctk.CTkButton(
@@ -721,6 +788,30 @@ class App:
             font=("Segoe UI", 11), command=self.stop
         )
         self.btn_stop.grid(row=0, column=1, sticky="ew")
+
+        # The first-time guide: a card right above the button to press.
+        self.guide_step = None
+        self._guide_job = None
+        self.guide_card = ctk.CTkFrame(vpn_card, fg_color="#FFC24B", corner_radius=10)
+        self.guide_card.grid_columnconfigure(0, weight=1)
+        self.guide_count = ctk.CTkLabel(
+            self.guide_card, text="", font=("Segoe UI", 10, "bold"), text_color="#1C1B1F", anchor="w", height=16
+        )
+        self.guide_count.grid(row=0, column=0, sticky="w", padx=14, pady=(9, 0))
+        ctk.CTkButton(
+            self.guide_card, text="✕", width=26, height=22, fg_color="transparent", hover_color="#E8A92C",
+            text_color="#1C1B1F", command=self._finish_guide
+        ).grid(row=0, column=1, sticky="e", padx=8, pady=(7, 0))
+        self.guide_title = ctk.CTkLabel(
+            self.guide_card, text="", font=("Segoe UI", 15, "bold"), text_color="#1C1B1F", anchor="w", height=22
+        )
+        self.guide_title.grid(row=1, column=0, columnspan=2, sticky="w", padx=14)
+        self.guide_text = ctk.CTkLabel(
+            self.guide_card, text="", font=("Segoe UI", 11), text_color="#1C1B1F", anchor="w", justify="left"
+        )
+        self.guide_text.grid(row=2, column=0, columnspan=2, sticky="w", padx=14, pady=(1, 10))
+        if not os.path.exists(GUIDE_DONE_FILE):
+            self._update_guide()
 
         self.bridge_card = ctk.CTkFrame(
             self.content, fg_color=self.CARD, corner_radius=13,
@@ -950,6 +1041,12 @@ class App:
         self.status_var.set(text.removeprefix("Status: "))
         self.status_dot.configure(fg_color=colors.get(state, "#8796A8"))
         self.status_detail.set(details.get(state, ""))
+        if state == "connected":
+            self._finish_guide()
+        elif state == "starting":
+            self._hide_guide()
+        elif state == "error" and self.guide_step is None and not os.path.exists(GUIDE_DONE_FILE):
+            self._update_guide()  # Not connected yet, so the first-time guide goes on.
         if state in ("starting", "stopping"):
             self.progress.grid(row=7, column=0, sticky="ew", padx=16, pady=(0, 10))
             self.progress.start()
@@ -958,6 +1055,50 @@ class App:
             self.progress.grid_remove()
         if state == "error" and not self._activity_open:
             self._toggle_activity(show=True)
+
+    def _update_guide(self):
+        """Shows the card for the next step, and looks again until the VPN is on or the card is closed."""
+        if self.guide_step is None:
+            self.guide_card.grid(row=8, column=0, sticky="ew", padx=16, pady=(0, 10))
+        step = "connect" if on_phone_wifi(self.phone_ip.get().strip()) else "wifi"
+        if step != self.guide_step:
+            self.guide_step = step
+            count, title, text = GUIDE_STEPS[step]
+            self.guide_count.configure(text=count)
+            self.guide_title.configure(text=title)
+            self.guide_text.configure(text=text)
+            self.btn_start.configure(
+                border_width=3 if step == "connect" else 0, border_color="#FFC24B"
+            )
+        self._guide_job = self.root.after(1500, self._update_guide)
+
+    def _hide_guide(self):
+        if self._guide_job is not None:
+            self.root.after_cancel(self._guide_job)
+            self._guide_job = None
+        self.guide_step = None
+        self.guide_card.grid_remove()
+        self.btn_start.configure(border_width=0)
+
+    def _finish_guide(self):
+        self._hide_guide()
+        try:
+            os.makedirs(CONFIG_DIR, exist_ok=True)
+            with open(GUIDE_DONE_FILE, "w", encoding="utf-8"):
+                pass
+        except OSError as error:
+            self.log(f"Could not save that the guide is finished: {error}")
+
+    def _open_guide(self):
+        if self.guide_step is None and self.btn_start.cget("state") != "disabled":
+            self._update_guide()
+        try:
+            opened = open_guide()
+        except OSError as error:
+            self.log(f"Could not open the guide: {error}")
+            opened = False
+        if not opened:
+            messagebox.showinfo("How to use", f"The guide could not be opened. It is in this file:\n{guide_page()}")
 
     def _clear_log(self):
         self.log_text.configure(state="normal")
@@ -1160,23 +1301,28 @@ class App:
         except ValueError:
             messagebox.showerror("Invalid Input", "Port must be a number.")
             return
+        try:
+            dns = parse_dns(self.dns.get().strip())
+        except ValueError as error:
+            messagebox.showerror("Invalid Input", f"{str(error)[0].upper()}{str(error)[1:]}.")
+            return
 
         self.btn_start.configure(
             state="disabled", fg_color=self.BORDER,
             text_color_disabled=self.MUTED
         )
         self.btn_stop.configure(state="normal")
-        for field in (self.phone_ip, self.phone_port, self.local_port):
+        for field in (self.phone_ip, self.phone_port, self.local_port, self.dns):
             field.configure(state="disabled")
         self._set_status("Status: Starting...", "starting")
         self.progress.start()
-        threading.Thread(target=self._do_start, args=(ip, p_port, l_port), daemon=True).start()
+        threading.Thread(target=self._do_start, args=(ip, p_port, l_port, dns), daemon=True).start()
 
-    def _do_start(self, ip, p_port, l_port):
+    def _do_start(self, ip, p_port, l_port, dns=DEFAULT_DNS):
         try:
             self.log(f"Starting Global VPN to {ip}:{p_port}")
             self.tun_mgr = TunManager(
-                ip, p_port, l_port, self.log, on_tunnel_lost=self._on_tunnel_lost
+                ip, p_port, l_port, self.log, on_tunnel_lost=self._on_tunnel_lost, dns=dns
             )
             self.tun_mgr.start()
             self.log("VPN active.")
@@ -1201,7 +1347,7 @@ class App:
                     fg_color=self.ACCENT if cleaned else self.BORDER
                 )
                 self.btn_stop.configure(state="disabled" if cleaned else "normal")
-                for field in (self.phone_ip, self.phone_port, self.local_port):
+                for field in (self.phone_ip, self.phone_port, self.local_port, self.dns):
                     field.configure(state="normal" if cleaned else "disabled")
                 self._update_bridge_button()
             self.root.after(0, show_error)
@@ -1256,7 +1402,7 @@ class App:
             ))
             self.root.after(0, lambda: self.btn_stop.configure(state="disabled"))
             self.root.after(0, lambda: [field.configure(state="normal") for field in (
-                self.phone_ip, self.phone_port, self.local_port
+                self.phone_ip, self.phone_port, self.local_port, self.dns
             )])
             self.root.after(0, self._update_bridge_button)
             self.root.after(0, lambda: self.bridge_status.set("Connect the phone in Step 1 first."))

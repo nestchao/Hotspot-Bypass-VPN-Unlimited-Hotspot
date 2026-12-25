@@ -30,7 +30,8 @@ internal interface HostSockets {
 internal class HostRelay(
     private val host: InetSocketAddress,
     private val sockets: HostSockets,
-    private val connectTimeoutMs: Int = 5_000
+    private val connectTimeoutMs: Int = 5_000,
+    private val traffic: Traffic = Traffic()
 ) : Closeable {
     private val loopback = InetAddress.getByName("127.0.0.1")
     private val server = ServerSocket(0, 128, loopback)
@@ -39,6 +40,10 @@ internal class HostRelay(
 
     @Volatile
     private var closed = false
+
+    // Known after the first answer, so that later UDP associations are guarded from their first packet.
+    @Volatile
+    private var hostGuards = false
 
     val port: Int get() = server.localPort
 
@@ -96,14 +101,14 @@ internal class HostRelay(
     private fun relayTcp(client: Socket, remote: Socket) {
         val download = executor.submit {
             try {
-                copy(remote.getInputStream(), client.getOutputStream())
+                copy(remote.getInputStream(), client.getOutputStream(), down = true)
                 client.shutdownOutput()
             } catch (_: IOException) {
                 closeQuietly(client)
                 closeQuietly(remote)
             }
         }
-        copy(client.getInputStream(), remote.getOutputStream())
+        copy(client.getInputStream(), remote.getOutputStream(), down = false)
         remote.shutdownOutput()
         // The app is done sending. Do not wait forever for a host that went away.
         remote.soTimeout = HALF_CLOSED_TIMEOUT_MS
@@ -122,7 +127,12 @@ internal class HostRelay(
         track(outside)
         outside.connect(InetSocketAddress(host.address, hostPort))
 
-        fun closeAll() = listOf(local, outside, client, remote).forEach(::closeQuietly)
+        val guard = PacketGuard(hostGuards, { hostGuards = true }) { data, offset, length ->
+            outside.send(DatagramPacket(data, offset, length))
+        }
+        track(guard)
+
+        fun closeAll() = listOf(guard, local, outside, client, remote).forEach(::closeQuietly)
         fun run(block: () -> Unit) = executor.execute {
             try {
                 block()
@@ -138,13 +148,18 @@ internal class HostRelay(
         run {
             forward(local, { packet ->
                 synchronized(appLock) { app = packet.socketAddress }
-                outside.send(DatagramPacket(packet.data, packet.length))
+                guard.hello()
+                guard.send(packet.data, 0, packet.length)
+                traffic.add(down = false, packet.length)
             })
         }
         run {
             forward(outside, { packet ->
                 val to = synchronized(appLock) { app }
-                if (to != null) local.send(DatagramPacket(packet.data, packet.length, to))
+                if (guard.receive(packet.data, packet.length) && to != null) {
+                    local.send(DatagramPacket(packet.data, packet.length, to))
+                    traffic.add(down = true, packet.length)
+                }
             })
         }
         run { drain(remote.getInputStream()) }
@@ -183,12 +198,13 @@ internal class HostRelay(
         }
     }
 
-    private fun copy(from: InputStream, to: OutputStream) {
+    private fun copy(from: InputStream, to: OutputStream, down: Boolean) {
         val buffer = ByteArray(32 * 1024)
         while (true) {
             val count = from.read(buffer)
             if (count < 0) return
             to.write(buffer, 0, count)
+            traffic.add(down, count)
         }
     }
 

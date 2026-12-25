@@ -30,6 +30,7 @@
         android:theme="@style/Theme.HotspotBypassVPN">
         <activity
             android:name=".MainActivity"
+            android:launchMode="singleTop"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -78,7 +79,9 @@
             </intent-filter>
         </receiver>
 
-        <!-- In AndroidManifest.xml -->
+        <!-- The stop buttons in the notifications -->
+        <receiver android:name=".StopReceiver" android:exported="false" />
+
         <service
             android:name=".HostService"
             android:enabled="true"

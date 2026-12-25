@@ -6,7 +6,8 @@ import android.provider.Settings
 internal enum class VpnProblem(
     val message: String,
     val settingsLabel: String? = null,
-    val settingsAction: String? = null
+    val settingsAction: String? = null,
+    val title: String = "VPN not started"
 ) {
     BATTERY_LIMITED(
         "Android may cut the VPN off to save battery. Open battery settings, choose \"Allow\" or \"No restrictions\" " +
@@ -24,13 +25,17 @@ internal enum class VpnProblem(
         "This phone does not allow new VPNs. A work profile, a parental control app or whoever manages the phone has turned them off."
     ),
     NOT_ON_HOST_WIFI(
-        "This phone is not on the host's Wi-Fi. Join it in Wi-Fi settings, check that the IP address above matches the host, then try again.",
+        "This phone is not on the host's Wi-Fi. Join it in Wi-Fi settings, check that the IP address matches the host, then try again.",
         "OPEN WI-FI SETTINGS",
         Settings.ACTION_WIFI_SETTINGS
     ),
     HOST_SILENT(
         "This phone is on the host's Wi-Fi, but the host does not answer. On the host phone, check that sharing is on " +
             "and that its IP and port match the ones above."
+    ),
+    STOPPED(
+        "It stopped without being asked to. Android may have closed it to free memory for another app. Tap START VPN to connect again.",
+        title = "VPN stopped"
     ),
     FAILED("Something went wrong while starting the VPN. Try again. If it keeps happening, restart this phone.")
 }

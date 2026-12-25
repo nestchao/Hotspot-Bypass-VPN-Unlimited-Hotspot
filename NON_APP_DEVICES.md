@@ -13,31 +13,26 @@ that adapter with the console.
 ## Before You Start
 
 - Start **Share (Host)** on the Android phone.
-- Connect the Windows laptop to the phone's Wi-Fi Direct network.
-- Run the Windows client as Administrator, enter the phone's proxy address, and
-  click **Connect VPN**. Wait for **Connected**.
+- On the Windows laptop, open **Hotspot Bypass VPN**, type the phone's Wi-Fi name
+  and password, and click **Connect**. Wait for **You're online**.
 - If using Ethernet, connect the console to a laptop Ethernet port or USB
   Ethernet adapter with a cable. If using Wi-Fi, the laptop must support
   Windows Mobile Hotspot while connected to the phone.
-- Install the Windows client dependencies on first use before relying on the
-  bridge. The current client downloads tun2socks and Wintun through the phone's
-  proxy when needed.
 
 ## Ethernet Cable
 
-1. In the Windows client, select **Ethernet cable** under **Share with consoles & devices**.
-2. Connect the cable and click **Refresh**. Select the connected Ethernet
-   adapter.
-3. Click **Start Sharing Network**. The app shares its VPN adapter with the
-   selected Ethernet adapter and displays a success message.
+1. Connect the cable. In the app, open **Share** and pick **Network cable**.
+2. Select the network adapter that the cable is plugged into.
+3. Click **Start sharing**. The app shares its VPN adapter with the
+   selected adapter and says **Sharing is on**.
 4. On PS4/PS5, set up a **wired** internet connection. Leave IP address and DNS
    on automatic and turn the console proxy setting off.
 5. Run the console's internet test, then test a download and an online game.
 
 ## Wi-Fi Hotspot
 
-1. In the Windows client, leave the default **Wi-Fi hotspot** method selected
-   and click **Start Sharing Network**.
+1. In the app, open **Share**, leave **Wi-Fi hotspot** selected and click
+   **Start sharing**.
 2. Wait for the app to confirm that Windows Mobile Hotspot started and the VPN
    is shared through it. The app displays its network name and password. If
    Windows cannot provide those details, find them under
@@ -52,14 +47,14 @@ adapter and driver.
 
 ## Stopping and Troubleshooting
 
-Click **Stop Sharing Network** before stopping the VPN. The app also stops
+Click **Stop sharing** when you are done. The app also stops
 sharing when the VPN stops or loses its tunnel, and restores the Windows
 sharing configuration it changed. If Windows reports a cleanup error, keep
 the VPN running and check the adapter's **Sharing** tab in Network Connections
 before closing the app.
 
 - **No connected Ethernet adapter:** Connect the cable, wait for Windows to
-  show the adapter as connected, and click **Refresh**.
+  show the adapter as connected, and open **Share** again.
 - **Sharing already in use:** The app will not replace sharing on an unrelated
   adapter. Disable that other sharing in Windows first.
 - **Hotspot will not start:** Check Windows Mobile Hotspot settings or use

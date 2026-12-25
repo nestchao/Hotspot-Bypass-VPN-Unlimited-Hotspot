@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The logo's shield and waves in one colour, for the status bar. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M12,2.2 L20,5 V11.5 C20,16.5 16.6,20.2 12,22 C7.400,20.2 4,16.5 4,11.5 V5 Z"
+        android:strokeColor="#FFFFFFFF" android:strokeWidth="1.8" android:strokeLineJoin="round" />
+    <path android:pathData="M7.500,10.600 A6.400,6.400 0 0 1 16.500,10.600 M9.500,13.100 A3.500,3.500 0 0 1 14.500,13.100"
+        android:strokeColor="#FFFFFFFF" android:strokeWidth="1.8" android:strokeLineCap="round" />
+    <path android:pathData="M12,14.300 A1.500,1.500 0 1 0 12,17.300 A1.500,1.500 0 1 0 12,14.300 Z" android:fillColor="#FFFFFFFF" />
+</vector>

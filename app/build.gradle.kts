@@ -40,6 +40,8 @@ android {
 
     buildTypes {
         getByName("debug") {
+            // -PscreensCopy makes a copy that installs next to the real app, to look at ScreensActivity.
+            if (project.hasProperty("screensCopy")) applicationIdSuffix = ".screens"
             if (projectKeystore != null) {
                 signingConfig = signingConfigs.getByName("project")
             }
@@ -47,7 +49,9 @@ android {
         release {
             // The published APK is this build: unlike a debug build it is not debuggable.
             signingConfig = signingConfigs.getByName(if (projectKeystore != null) "project" else "debug")
-            isMinifyEnabled = false
+            // Leaves out code and pictures that nothing uses, most of them from the libraries.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -66,6 +70,24 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    // The VPN engine is 12 MB for each processor type. Compressed, the download is less than half as big.
+    packaging {
+        jniLibs.useLegacyPackaging = true
+    }
+
+    // -PperPhoneType also builds a smaller APK for each processor type. Without it there is only
+    // app-release.apk, which works on all of them.
+    if (project.hasProperty("perPhoneType")) {
+        splits {
+            abi {
+                isEnable = true
+                reset()
+                include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+                isUniversalApk = true
+            }
+        }
     }
 }
 

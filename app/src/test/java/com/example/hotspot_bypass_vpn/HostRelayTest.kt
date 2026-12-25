@@ -106,6 +106,62 @@ class HostRelayTest {
         assertTrue("UDP sockets stay open after the app is done", await { allClosed() })
     }
 
+    /** A host whose radio is away 150 ms of every 400 ms, as while Android looks for saved networks. */
+    @Test
+    fun gamePacketsSurviveAHostThatKeepsLookingAway() {
+        val echo = DatagramSocket(0, loopback).also { resources += it }
+        thread(isDaemon = true) {
+            val packet = DatagramPacket(ByteArray(2_000), 2_000)
+            try {
+                while (true) {
+                    packet.length = 2_000
+                    echo.receive(packet)
+                    echo.send(packet)
+                }
+            } catch (_: IOException) {
+            }
+        }
+        val start = System.nanoTime()
+        fun away() = (System.nanoTime() - start) / 1_000_000 % 400 < 150
+        val lossy = object : HostSockets {
+            override fun tcp() = Socket()
+            override fun udp() = object : DatagramSocket() {
+                override fun send(packet: DatagramPacket) = if (away()) Unit else super.send(packet)
+            }
+        }
+        HostRelay(InetSocketAddress(loopback, proxy.localPort()), lossy).use { bad ->
+            bad.start()
+            val control = Socket(loopback, bad.port).apply { soTimeout = 3_000 }.also { resources += it }
+            control.getOutputStream().write(byteArrayOf(5, 1, 0))
+            read(control, 2)
+            control.getOutputStream().write(byteArrayOf(5, 3, 0, 1, 0, 0, 0, 0, 0, 0))
+            val reply = read(control, 10)
+            val relayPort = ((reply[8].toInt() and 0xff) shl 8) or (reply[9].toInt() and 0xff)
+            val udp = DatagramSocket().apply { soTimeout = 600 }.also { resources += it }
+            val got = mutableListOf<Int>()
+            val reader = thread {
+                val answer = DatagramPacket(ByteArray(2_000), 2_000)
+                try {
+                    while (true) {
+                        answer.length = 2_000
+                        udp.receive(answer)
+                        got += answer.data[10].toInt()
+                    }
+                } catch (_: IOException) {
+                }
+            }
+            for (i in 0 until 100) {
+                val sent = byteArrayOf(0, 0, 0, 1, 127, 0, 0, 1) + portBytes(echo.localPort) + byteArrayOf(i.toByte(), 7)
+                udp.send(DatagramPacket(sent, sent.size, loopback, relayPort))
+                Thread.sleep(30)
+            }
+            reader.join()
+            // Only before the host has answered the first question can packets still be lost.
+            assertTrue("lost ${(0 until 100) - got.toSet()}", ((25 until 100) - got.toSet()).isEmpty())
+            assertEquals("Nothing arrives twice", got.size, got.toSet().size)
+        }
+    }
+
     @Test
     fun refusalOfTheHostReachesTheApp() {
         val closedPort = ServerSocket(0).use { it.localPort }

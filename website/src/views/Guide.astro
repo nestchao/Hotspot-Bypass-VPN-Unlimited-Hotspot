@@ -1,6 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import { t, type Lang } from '../i18n';
+import { t, asset, type Lang } from '../i18n';
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const d = t(lang);
@@ -12,9 +12,11 @@ const tabs = [
   { key: 'linux', icon: 'linux', label: g.tabs.linux, panel: g.panels.linux },
   { key: 'console', icon: 'pad', label: g.tabs.console, panel: g.panels.console },
 ];
+// Made by user-guide/make.sh: a video of all the steps, and one picture for each step.
+const videos: Record<string, 'phone' | 'laptop'> = { host: 'phone', android: 'phone', windows: 'laptop', linux: 'laptop' };
+const howto = (file: string) => asset(`howto/${file}`);
 const copies = [
   { label: g.copyLabels.ssid, value: 'DIRECT-HotspotBypass' },
-  { label: g.copyLabels.password, value: '87654321' },
   { label: g.copyLabels.ip, value: '192.168.49.1' },
   { label: g.copyLabels.port, value: '8080' },
 ];
@@ -44,6 +46,12 @@ const copies = [
           {tabs.map((tb, i) => (
             <div class="panel" role="tabpanel" id={`p-${tb.key}`} aria-labelledby={`t-${tb.key}`} hidden={i !== 0}>
               <p class="who" set:html={tb.panel.who} />
+              {videos[tb.key] && (
+                <figure class="guide-video">
+                  <video controls muted playsinline loop preload="none" width="1280" height="720" poster={howto(`${videos[tb.key]}-${lang}-1.webp`)} src={howto(`${videos[tb.key]}-${lang}.mp4`)} aria-label={g.video[videos[tb.key]]}></video>
+                  <figcaption>{g.video[videos[tb.key]]}</figcaption>
+                </figure>
+              )}
               <ol class="steps">
                 {tb.panel.steps.map((st, n) => (
                   <li data-n={n + 1}><div>
@@ -57,6 +65,16 @@ const copies = [
                   </div></li>
                 ))}
               </ol>
+              {videos[tb.key] && (
+                <div class="guide-pics">
+                  <h3>{g.video.pictures}</h3>
+                  <ol>
+                    {g.video.steps[videos[tb.key]].map((alt, n) => (
+                      <li><img loading="lazy" decoding="async" width="1280" height="720" src={howto(`${videos[tb.key]}-${lang}-${n + 1}.webp`)} alt={`${n + 1}. ${alt}`} /></li>
+                    ))}
+                  </ol>
+                </div>
+              )}
               <div class="tip"><svg><use href="#i-warn"/></svg><p set:html={tb.panel.tip} /></div>
               <div class="table-wrap">
                 <h3>{g.troubleTitle}</h3>

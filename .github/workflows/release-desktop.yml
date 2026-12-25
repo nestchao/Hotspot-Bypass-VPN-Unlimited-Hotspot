@@ -1,7 +1,7 @@
 name: Build and release
 
-# Builds and tests the Android app (APK), the Windows client (installer +
-# portable zip) and the Linux client (AppImage + .deb on x64 and ARM64).
+# Builds and tests the Android app (APK), the Windows app (installer +
+# portable zips) and the Linux app (AppImage + .deb on x64 and ARM64).
 #   - pull request, or push to master: build and test only (nothing is published)
 #   - push of a tag like v6.1.2: also publish a GitHub release, with the notes
 #     in .github/release-notes/<tag>.md
@@ -64,14 +64,16 @@ jobs:
       - name: Run unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
       - name: Build APK
-        run: ./gradlew --no-daemon assembleDebug
+        run: ./gradlew --no-daemon assembleRelease -PperPhoneType
       - name: Show the signing key
         env:
           RELEASE_APK_CERT_SHA256: f5797ffb0fed5541ba2d08f295e0c086501c865b807cb343ee643b489dc9d8c9
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/Hotspot-Bypass-VPN.apk
+          # The first one works on every phone. The second is a third of the size, for 64-bit ARM phones.
+          cp app/build/outputs/apk/release/app-universal-release.apk dist/Hotspot-Bypass-VPN.apk
+          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk dist/Hotspot-Bypass-VPN-arm64.apk
           cert="$(python3 .github/scripts/apk-cert-sha256.py dist/Hotspot-Bypass-VPN.apk)"
           echo "APK signing certificate SHA-256: $cert"
           if [ "${#cert}" -ne 64 ]; then
@@ -88,6 +90,16 @@ jobs:
             echo "::error::A release APK must be signed with the project's release key ($RELEASE_APK_CERT_SHA256)"
             exit 1
           fi
+      - name: Check that the APK is not debuggable
+        run: |
+          set -euo pipefail
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n1)aapt2"
+          "$aapt2" dump badging dist/Hotspot-Bypass-VPN.apk > "$RUNNER_TEMP/badging.txt"
+          head -n1 "$RUNNER_TEMP/badging.txt"
+          if grep -q '^application-debuggable' "$RUNNER_TEMP/badging.txt"; then
+            echo "::error::The APK is a debug build"
+            exit 1
+          fi
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v4
@@ -97,82 +109,80 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: dist/Hotspot-Bypass-VPN.apk
+          path: dist/Hotspot-Bypass-VPN*.apk
           if-no-files-found: error
 
   build-windows:
-    name: Build Windows client (${{ matrix.arch }})
+    name: Build Windows app (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
         include:
+          # Builds the packages for both kinds of chip.
           - arch: x64
             runner: windows-latest
-            installer: true
-          # Native ARM64 build: ships an ARM64 Python and the ARM64 TUN driver.
+            packages: true
+          # Runs the tests on a real ARM64 Windows.
           - arch: arm64
             runner: windows-11-arm
-            installer: false
+            packages: false
     defaults:
       run:
-        working-directory: laptop_proxy
+        shell: bash
+        working-directory: desktop
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-go@v5
         with:
-          python-version: '3.12'
-          architecture: ${{ matrix.arch }}
-      - name: Remove stale generated files that older commits left in the repo
-        shell: pwsh
-        run: Remove-Item -Recurse -Force venv, build, ../windows_app/build -ErrorAction SilentlyContinue
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
       - name: Run tests
-        run: python -m pytest -v
-      - name: Build portable package
-        shell: cmd
-        run: build_exe.bat
-      - name: Name the portable package for this architecture
-        if: matrix.arch == 'arm64'
-        shell: pwsh
-        run: Rename-Item dist/Hotspot_Bypass_VPN_Windows_Portable.zip Hotspot_Bypass_VPN_Windows_ARM64_Portable.zip
-      - name: Build installer
-        if: matrix.installer
-        shell: pwsh
         run: |
-          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
-            choco install innosetup -y --no-progress
-            $env:PATH += ";${env:ProgramFiles(x86)}\Inno Setup 6"
-          }
-          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '0.0.0-ci' }
-          iscc "/DMyAppVersion=$version" laptop_proxy.iss
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go vet ./...
+          go test ./...
+      - name: Build portable packages and installer
+        if: matrix.packages
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '0.0.0' }}
+        run: |
+          # Some images come without Inno Setup.
+          if [ ! -x "$PROGRAMFILES (x86)/Inno Setup 6/ISCC.exe" ]; then choco install innosetup -y --no-progress; fi
+          packaging/build-windows.sh
+      - name: Try the installer over the old app, over itself, and its removal
+        if: matrix.packages
+        shell: powershell
+        run: ./dev/installer.ps1
       - name: Check the packages
+        if: matrix.packages
         shell: pwsh
         run: |
-          $zip = if ('${{ matrix.arch }}' -eq 'arm64') { 'dist/Hotspot_Bypass_VPN_Windows_ARM64_Portable.zip' } else { 'dist/Hotspot_Bypass_VPN_Windows_Portable.zip' }
-          $files = @($zip)
-          if ('${{ matrix.installer }}' -eq 'true') { $files += 'Output/HotspotBypassVPNSetup.exe' }
-          foreach ($f in $files) {
-            $item = Get-Item $f
+          foreach ($f in 'HotspotBypassVPNSetup.exe', 'Hotspot_Bypass_VPN_Windows.zip', 'Hotspot_Bypass_VPN_Windows_ARM64.zip') {
+            $item = Get-Item "build/windows/$f"
             "{0}  {1:N1} MB" -f $f, ($item.Length / 1MB)
             if ($item.Length -lt 5MB) { throw "$f is unexpectedly small" }
           }
-          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP/portable-check"
-          if (-not (Test-Path "$env:RUNNER_TEMP/portable-check/Hotspot_Bypass_VPN_Windows/Hotspot_Bypass_VPN_Windows.exe")) { throw "portable zip has no client exe" }
+          # The first two bytes of the header after "PE" tell the chip.
+          foreach ($kind in @('Hotspot_Bypass_VPN_Windows', 0x8664), @('Hotspot_Bypass_VPN_Windows_ARM64', 0xAA64)) {
+            $folder = "$env:RUNNER_TEMP/portable-check/$($kind[0])"
+            Expand-Archive "build/windows/$($kind[0]).zip" -DestinationPath $folder
+            foreach ($file in 'Hotspot Bypass VPN.exe', 'wintun.dll') {
+              $bytes = [IO.File]::ReadAllBytes("$folder/Hotspot_Bypass_VPN_Windows/$file")
+              $chip = [BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes, 0x3C) + 4)
+              if ($chip -ne $kind[1]) { throw "$file in $($kind[0]).zip is for another chip" }
+            }
+          }
       - uses: actions/upload-artifact@v4
+        if: matrix.packages
         with:
-          name: windows-packages-${{ matrix.arch }}
+          name: windows-packages
           path: |
-            laptop_proxy/dist/*_Portable.zip
-            laptop_proxy/Output/HotspotBypassVPNSetup.exe
+            desktop/build/windows/*.zip
+            desktop/build/windows/HotspotBypassVPNSetup.exe
           if-no-files-found: error
 
   build-linux:
-    name: Build Linux client (${{ matrix.arch }})
+    name: Build Linux app (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -184,68 +194,51 @@ jobs:
             runner: ubuntu-22.04-arm
     defaults:
       run:
-        working-directory: laptop_proxy
+        working-directory: desktop
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-venv python3-tk desktop-file-utils patchelf
-      - name: Create virtual environment
-        run: |
-          python3 -m venv .venv
-          .venv/bin/python -m pip install --upgrade pip
-          .venv/bin/pip install -r requirements.txt
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev desktop-file-utils
       - name: Run tests
-        run: .venv/bin/python -m pytest -v
-      - name: Smoke-test the network helper in a namespace
         run: |
-          # Run the real helper as root in a private network namespace, so a
-          # bad ip/resolvectl invocation fails CI without touching the runner.
+          go vet -tags webkit2_41 ./...
+          go test -tags webkit2_41 ./...
+      - name: Try the real VPN as root, in networks of its own
+        run: |
           if [ ! -e /dev/net/tun ]; then
             echo "skipping: /dev/net/tun is not available"
             exit 0
           fi
-          if ! sudo unshare -n true; then
-            echo "skipping: unshare -n is not available"
-            exit 0
-          fi
-          sudo unshare -n -- env RUNNER_UID="$(id -u)" bash -c '
-            set -e
-            STUB=$(mktemp -d)
-            trap "rm -rf $STUB" EXIT
-            # Expose only the commands the helper may use; hiding resolvectl
-            # keeps the host resolver untouched from inside the namespace.
-            ln -s "$(command -v ip)" "$STUB/ip"
-            ln -s "$(command -v python3)" "$STUB/python3"
-            PATH="$STUB" python3 linux_helper.py up "$RUNNER_UID"
-            ip -brief link show hbvpn0
-            ip route show | grep -q "0.0.0.0/1 dev hbvpn0"
-            ip route show | grep -q "128.0.0.0/1 dev hbvpn0"
-            PATH="$STUB" python3 linux_helper.py down
-            if ip link show hbvpn0 >/dev/null 2>&1; then
-              echo "hbvpn0 still exists after down"
-              exit 1
-            fi
-          '
+          mkdir -p build/live
+          go test -c -o build/live/tunnel.test ./tunnel
+          CGO_ENABLED=0 go build -o build/live/hotspot-bypass-net ./helper
+          sudo sh dev/live-linux.sh build/live "$USER"
       - name: Build AppImage and .deb
         env:
-          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '0.0.0-ci' }}
-          PYTHON: ${{ github.workspace }}/laptop_proxy/.venv/bin/python
-        run: bash packaging/linux/build_linux.sh
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '0.0.0' }}
+        run: packaging/build-linux.sh
       - name: Check the packages
         run: |
-          ls -lh dist/*.AppImage dist/*.deb
+          ls -lh build/linux/*.AppImage build/linux/*.deb
           desktop-file-validate packaging/linux/hotspot-bypass.desktop
-          test -n "$(find dist -name '*.AppImage' -size +5M)"
-          test -n "$(find dist -name '*.deb' -size +5M)"
-          dpkg-deb --info dist/*.deb
+          test -n "$(find build/linux -name '*.AppImage' -size +5M)"
+          test -n "$(find build/linux -name '*.deb' -size +5M)"
+          dpkg-deb --info build/linux/*.deb
+          # apt finds everything the package needs, and the program finds its libraries.
+          sudo apt-get install -y ./build/linux/*.deb
+          if ldd /usr/lib/hotspot-bypass/Hotspot_Bypass_VPN_Linux | grep 'not found'; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: linux-packages-${{ matrix.arch }}
           path: |
-            laptop_proxy/dist/*.AppImage
-            laptop_proxy/dist/*.deb
+            desktop/build/linux/*.AppImage
+            desktop/build/linux/*.deb
           if-no-files-found: error
 
   publish:
@@ -266,12 +259,13 @@ jobs:
           mkdir -p release
           find artifacts -type f
           cp "$(find artifacts -name Hotspot-Bypass-VPN.apk | head -n1)" release/Hotspot-Bypass-VPN.apk
+          cp "$(find artifacts -name Hotspot-Bypass-VPN-arm64.apk | head -n1)" release/Hotspot-Bypass-VPN-arm64.apk
           cp "$(find artifacts -name HotspotBypassVPNSetup.exe | head -n1)" release/HotspotBypassVPNSetup.exe
-          cp "$(find artifacts -name Hotspot_Bypass_VPN_Windows_Portable.zip | head -n1)" release/Hotspot_Bypass_VPN_Windows.zip
-          cp "$(find artifacts -name Hotspot_Bypass_VPN_Windows_ARM64_Portable.zip | head -n1)" release/Hotspot_Bypass_VPN_Windows_ARM64.zip
+          cp "$(find artifacts -name Hotspot_Bypass_VPN_Windows.zip | head -n1)" release/Hotspot_Bypass_VPN_Windows.zip
+          cp "$(find artifacts -name Hotspot_Bypass_VPN_Windows_ARM64.zip | head -n1)" release/Hotspot_Bypass_VPN_Windows_ARM64.zip
           find artifacts -name 'Hotspot_Bypass_VPN_Linux-*.AppImage' -exec cp {} release/ \;
           find artifacts -name 'Hotspot_Bypass_VPN_Linux_*.deb' -exec cp {} release/ \;
-          (cd release && sha256sum Hotspot-Bypass-VPN.apk HotspotBypassVPNSetup.exe Hotspot_Bypass_VPN_Windows.zip Hotspot_Bypass_VPN_Windows_ARM64.zip Hotspot_Bypass_VPN_Linux-*.AppImage Hotspot_Bypass_VPN_Linux_*.deb > SHA256SUMS.txt)
+          (cd release && sha256sum Hotspot-Bypass-VPN.apk Hotspot-Bypass-VPN-arm64.apk HotspotBypassVPNSetup.exe Hotspot_Bypass_VPN_Windows.zip Hotspot_Bypass_VPN_Windows_ARM64.zip Hotspot_Bypass_VPN_Linux-*.AppImage Hotspot_Bypass_VPN_Linux_*.deb > SHA256SUMS.txt)
           cat release/SHA256SUMS.txt
       - name: Compare the signing key with the previous release
         env:

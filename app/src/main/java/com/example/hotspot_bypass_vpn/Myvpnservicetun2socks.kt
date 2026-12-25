@@ -1,6 +1,6 @@
 package com.example.hotspot_bypass_vpn
 
-import android.app.NotificationChannel
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -9,7 +9,7 @@ import android.net.ConnectivityManager
 import android.net.VpnService
 import android.net.wifi.WifiManager
 import android.os.*
-import androidx.core.app.NotificationCompat
+import android.provider.Settings
 import engine.Engine
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -25,6 +25,9 @@ class MyVpnServiceTun2Socks : VpnService() {
     private var wifiLock: WifiManager.WifiLock? = null
     @Volatile private var hostWifi: HostWifi? = null
     @Volatile private var hostRelay: HostRelay? = null
+    @Volatile private var destroyed = false
+    @Volatile private var live: LiveReport? = null
+    private var connectedSince: Long? = null
 
     companion object {
         const val ACTION_STOP = "com.example.hotspot_bypass_vpn.STOP"
@@ -37,6 +40,43 @@ class MyVpnServiceTun2Socks : VpnService() {
         const val EXTRA_PROBLEM = "problem"
 
         private const val FIND_WIFI_TIMEOUT_MS = 1_500L
+        /** How long to look for the host after Android closed and restarted the VPN. Nobody may be there to try again. */
+        private const val RECONNECT_FOR_MS = 120_000L
+        private const val RECONNECT_PAUSE_MS = 3_000L
+
+        // Some systems (Xiaomi's among them) do not restart a service they closed to free memory, whatever
+        // it asked for. So while the VPN runs, an alarm that starts it again is always a few seconds away
+        // and keeps being moved. It only goes off when this process is gone.
+        private const val ACTION_RECOVER = "com.example.hotspot_bypass_vpn.RECOVER"
+        private const val RECOVER_REQUEST_CODE = 3
+        private const val RECOVER_AFTER_MS = 10_000L
+        private const val RECOVER_REFRESH_MS = 5_000L
+    }
+
+    private val traffic = Traffic()
+    @Volatile private var usage: Usage? = null
+    private val recoverHandler = Handler(Looper.getMainLooper())
+    private val moveRecoveryAlarm = object : Runnable {
+        override fun run() {
+            if (destroyed || !isServiceRunning) return
+            scheduleServiceRestart(this@MyVpnServiceTun2Socks, recoverIntent(), RECOVER_REQUEST_CODE, "VPN_DEBUG", RECOVER_AFTER_MS)
+            recoverHandler.postDelayed(this, RECOVER_REFRESH_MS)
+        }
+    }
+
+    private fun recoverIntent() = Intent(applicationContext, MyVpnServiceTun2Socks::class.java)
+        .setAction(ACTION_RECOVER)
+        .putExtra("PROXY_IP", proxyIp)
+        .putExtra("PROXY_PORT", proxyPort)
+
+    private fun startRecoveryAlarm() {
+        recoverHandler.removeCallbacks(moveRecoveryAlarm)
+        recoverHandler.post(moveRecoveryAlarm)
+    }
+
+    private fun stopRecoveryAlarm() {
+        recoverHandler.removeCallbacks(moveRecoveryAlarm)
+        cancelServiceRestart(this, recoverIntent(), RECOVER_REQUEST_CODE)
     }
 
     override fun onCreate() {
@@ -61,6 +101,7 @@ class MyVpnServiceTun2Socks : VpnService() {
             isServiceRunning = false
             prefs.edit().putBoolean("vpn_is_running_flag", false).apply()
             DebugUtils.log("Stop Action Received via Intent")
+            stopRecoveryAlarm()
             shutdownService()
             return START_NOT_STICKY
         }
@@ -88,9 +129,14 @@ class MyVpnServiceTun2Socks : VpnService() {
 
         startForegroundNotification()
 
+        val restarted = intent == null || intent.action == ACTION_RECOVER
+        if (restarted) {
+            DebugUtils.log("The VPN was closed and is starting again.")
+            startRecoveryAlarm()
+        }
         thread(name = "ProxyTest") {
             try {
-                connectToHost()
+                connectToHost(if (restarted) RECONNECT_FOR_MS else 0)
             } catch (e: Exception) {
                 DebugUtils.error("Failed to connect", e)
                 fail(VpnProblem.FAILED, "VPN not started: ${e.message}")
@@ -100,16 +146,20 @@ class MyVpnServiceTun2Socks : VpnService() {
         return START_STICKY
     }
 
-    private fun connectToHost() {
-        val wifi = HostWifi(getSystemService(ConnectivityManager::class.java), InetAddress.getByName(proxyIp))
+    private fun connectToHost(tryForMs: Long) {
+        // Each time this device joins, because the other phone forgets the name when it stops sharing.
+        val wifi = HostWifi(getSystemService(ConnectivityManager::class.java), InetAddress.getByName(proxyIp)) { tellHostName() }
         hostWifi = wifi
         wifi.open()
-        val onHostWifi = wifi.await(FIND_WIFI_TIMEOUT_MS)
-        // With mobile data on, Android often prefers it because the host's Wi-Fi has no internet.
-        val needsRelay = onHostWifi && !wifi.isDefault()
-        val reachable = DebugUtils.testProxyConnection(proxyIp, proxyPort) { if (needsRelay) wifi.tcp() else Socket() }
+        if (tryForMs > 0) Notice.VPN.show(this, "Connecting again…", "Looking for the other phone.")
+        var onHostWifi = false
+        val stopped = { destroyed || !isServiceRunning }
+        val reachable = tryFor(tryForMs, RECONNECT_PAUSE_MS, stopped) {
+            onHostWifi = wifi.await(FIND_WIFI_TIMEOUT_MS)
+            DebugUtils.testProxyConnection(proxyIp, proxyPort) { if (onHostWifi) wifi.tcp() else Socket() }
+        }
 
-        if (!isServiceRunning) {
+        if (stopped()) {
             // Stopped in the meantime. onDestroy may have run before the network was requested.
             wifi.close()
             return
@@ -122,11 +172,31 @@ class MyVpnServiceTun2Socks : VpnService() {
             )
             return
         }
-        if (needsRelay) {
-            DebugUtils.log("Android prefers another network. Reaching the host over its Wi-Fi.")
-            hostRelay = HostRelay(InetSocketAddress(proxyIp, proxyPort), wifi).also { it.start() }
+        if (onHostWifi) {
+            // With mobile data on, Android often prefers it because the host's Wi-Fi has no internet.
+            // The relay keeps to the Wi-Fi, and it sends lost game packets again.
+            DebugUtils.log("Reaching the host over its Wi-Fi.")
+            hostRelay = HostRelay(InetSocketAddress(proxyIp, proxyPort), wifi, traffic = traffic).also { it.start() }
         }
         startVpnWithTun2Socks()
+    }
+
+    private fun tellHostName() {
+        val name = Settings.Global.getString(contentResolver, "device_name")?.ifBlank { null } ?: Build.MODEL
+        thread(name = "TellName", isDaemon = true) {
+            repeat(5) {
+                if (destroyed) return@thread
+                try {
+                    hostWifi!!.tcp().use { socket ->
+                        socket.connect(InetSocketAddress(proxyIp, proxyPort), 3_000)
+                        tellName(socket, name)
+                    }
+                    return@thread
+                } catch (_: Exception) {
+                    Thread.sleep(3_000) // The host may still be starting.
+                }
+            }
+        }
     }
 
     /** Shows the problem in the app and stops. */
@@ -190,8 +260,6 @@ class MyVpnServiceTun2Socks : VpnService() {
             val fd = vpnInterface!!.fd
             DebugUtils.log("VPN interface established with fd: $fd")
 
-            updateNotification("VPN Active - Routing through tun2socks")
-
             startTun2Socks(fd)
 
         } catch (e: Exception) {
@@ -228,7 +296,14 @@ class MyVpnServiceTun2Socks : VpnService() {
             Engine.start()
 
             DebugUtils.log("✓ tun2socks started successfully!")
-            updateNotification("✓ VPN Active - Connected to $proxyIp:$proxyPort")
+            startRecoveryAlarm()
+            val host = InetSocketAddress(proxyIp, proxyPort)
+            // Without the relay, the data goes past this app and cannot be counted.
+            val relay = hostRelay
+            if (relay != null) usage = Usage(this, Notice.VPN, traffic)
+            live = LiveReport(this, LiveReport.VPN, traffic.takeIf { relay != null }, DelayProbe({ relay?.let { InetSocketAddress("127.0.0.1", it.port) } ?: host }), usage)
+            connectedSince = System.currentTimeMillis()
+            if (!destroyed) getSystemService(NotificationManager::class.java).notify(Notice.VPN.id, notification())
             reportStatus("VPN connected to $proxyIp:$proxyPort" + if (hostRelay != null) " over the host's Wi-Fi" else "")
         } catch (e: Exception) {
             DebugUtils.error("tun2socks error", e)
@@ -236,39 +311,17 @@ class MyVpnServiceTun2Socks : VpnService() {
         }
     }
 
-    private fun startForegroundNotification() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                "vpn_channel",
-                "VPN Service",
-                NotificationManager.IMPORTANCE_LOW
-            )
-            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-        }
-
-        val notification = NotificationCompat.Builder(this, "vpn_channel")
-            .setContentTitle("Hotspot Bypass VPN")
-            .setContentText("Initializing tun2socks...")
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .build()
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(1, notification)
-        }
+    private fun notification(): Notification {
+        val since = connectedSince ?: return Notice.VPN.build(this, "Starting the VPN…", "This takes a few seconds.")
+        return Notice.VPN.build(this, "The VPN is on", "Using the other phone's internet", since)
     }
 
-    private fun updateNotification(message: String) {
-        val notification = NotificationCompat.Builder(this, "vpn_channel")
-            .setContentTitle("Hotspot Bypass VPN")
-            .setContentText(message)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .build()
-
-        getSystemService(NotificationManager::class.java).notify(1, notification)
+    private fun startForegroundNotification() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(Notice.VPN.id, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(Notice.VPN.id, notification())
+        }
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -288,6 +341,8 @@ class MyVpnServiceTun2Socks : VpnService() {
 
     override fun onDestroy() {
         DebugUtils.log("CRITICAL: Executing Stop Sequence...")
+        destroyed = true
+        stopRecoveryAlarm()
         isServiceRunning = false
         val prefs = getSharedPreferences("bypass_vpn_prefs", Context.MODE_PRIVATE)
         prefs.edit().putBoolean("vpn_is_running_flag", false).apply()
@@ -309,6 +364,8 @@ class MyVpnServiceTun2Socks : VpnService() {
         } catch (e: Exception) {
             DebugUtils.error("Error stopping engine", e)
         }
+        live?.close()
+        usage?.close()
         hostRelay?.close()
         hostWifi?.close()
 

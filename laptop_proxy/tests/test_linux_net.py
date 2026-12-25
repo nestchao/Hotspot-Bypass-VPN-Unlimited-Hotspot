@@ -54,6 +54,143 @@ def test_dns_and_teardown_commands():
     ]
 
 
+def test_the_chosen_dns_server_reaches_the_system(monkeypatch, tmp_path):
+    run = FakeRun()
+    _fake_helper(monkeypatch, run)
+    monkeypatch.setattr(linux_helper, "_resolved_available", lambda: True)
+    assert linux_helper.up(1000, "9.9.9.9") == 0
+    assert ["resolvectl", "dns", "hbvpn0", "9.9.9.9"] in run.commands
+
+    linux = netplatform.LinuxNet(lambda _message: None, str(tmp_path), "9.9.9.9")
+    calls = []
+    monkeypatch.setattr(linux, "_run_helper", lambda *args, **_kwargs: calls.append(args))
+    monkeypatch.setattr(netplatform.os, "getuid", lambda: 1000, raising=False)
+    linux.prepare()
+    assert calls == [("up", "1000", "9.9.9.9")]
+
+    commands = []
+    monkeypatch.setattr(netplatform.subprocess, "run", lambda command, **_kwargs: commands.append(command))
+    netplatform.WindowsNet(lambda _message: None, str(tmp_path), "9.9.9.9").configure()
+    assert commands[1] == ["netsh", "interface", "ip", "set", "dns", "name=LaptopProxyVPN",
+                           "static", "9.9.9.9", "validate=no"]
+
+
+@pytest.mark.parametrize("dns", [
+    "", "dns.google", "8.8.8", "::1", "127.0.0.1", "0.0.0.0", "224.0.0.1", "169.254.1.1",
+    "255.255.255.255", "8.8.8.8; reboot", "-h",
+])
+def test_unusable_dns_servers_are_refused(dns):
+    with pytest.raises(ValueError):
+        linux_helper.parse_args(["up", "1000", dns])
+
+
+def test_failed_sites_stay_out_of_the_log(tmp_path):
+    command = netplatform.WindowsNet(print, str(tmp_path)).command("t", "192.168.49.1", 8080)
+    assert command[command.index("-loglevel") + 1] == "error"
+
+
+def test_ipv6_block_covers_everything_and_is_undone():
+    assert linux_helper.ipv6_block_commands() == [
+        ["ip", "-6", "route", "replace", "unreachable", "::/1", "metric", "1"],
+        ["ip", "-6", "route", "replace", "unreachable", "8000::/1", "metric", "1"],
+    ]
+    assert linux_helper.ipv6_unblock_commands() == [
+        ["ip", "-6", "route", "del", "unreachable", "::/1", "metric", "1"],
+        ["ip", "-6", "route", "del", "unreachable", "8000::/1", "metric", "1"],
+    ]
+
+
+class FakeRun:
+    """Records helper commands; those starting with ``failing`` return an error."""
+
+    def __init__(self, failing=()):
+        self.commands = []
+        self.failing = failing
+
+    def __call__(self, command, check=True):
+        self.commands.append(command)
+        failed = bool(self.failing) and command[:len(self.failing)] == list(self.failing)
+        if failed and check:
+            raise RuntimeError("failed")
+        return type("Result", (), {"returncode": int(failed), "stdout": "", "stderr": ""})()
+
+
+def _fake_helper(monkeypatch, run, ipv6=True, device=True):
+    monkeypatch.setattr(linux_helper, "_run", run)
+    monkeypatch.setattr(linux_helper, "_validate_user", lambda _uid: None)
+    monkeypatch.setattr(linux_helper, "_resolved_available", lambda: False)
+    monkeypatch.setattr(linux_helper, "_ipv6_enabled", lambda: ipv6)
+    monkeypatch.setattr(linux_helper, "_device_exists", lambda: device)
+
+
+def test_up_undoes_everything_when_ipv6_cannot_be_blocked(monkeypatch):
+    run = FakeRun(failing=("ip", "-6", "route", "replace"))
+    _fake_helper(monkeypatch, run)
+    with pytest.raises(RuntimeError):
+        linux_helper.up(1000)
+    assert run.commands[-3:] == [["ip", "link", "delete", "hbvpn0"],
+                                 *linux_helper.ipv6_unblock_commands()]
+
+
+def test_up_works_on_a_computer_without_ipv6(monkeypatch):
+    run = FakeRun(failing=("ip", "-6"))
+    _fake_helper(monkeypatch, run, ipv6=False)
+    assert linux_helper.up(1000) == 0
+
+
+def test_down_unblocks_ipv6_even_without_the_device(monkeypatch):
+    run = FakeRun()
+    _fake_helper(monkeypatch, run, device=False)
+    assert linux_helper.down() == 0
+    assert run.commands == linux_helper.ipv6_unblock_commands()
+
+
+@pytest.mark.parametrize("output, blocked", [
+    ("unreachable ::/1 dev lo metric 1 error -113 pref medium\n", True),
+    ("unreachable 8000::/1 dev lo metric 1 error -101 pref medium\n", True),
+    ("unreachable fd00::/8 dev lo metric 1 error -101 pref medium\n", False),
+    ("", False),
+])
+def test_leftover_ipv6_block_is_recognised(monkeypatch, tmp_path, output, blocked):
+    backend = netplatform.LinuxNet(lambda _message: None, str(tmp_path))
+    monkeypatch.setattr(netplatform.subprocess, "run",
+                        lambda *_a, **_k: type("Result", (), {"stdout": output})())
+    assert backend._ipv6_blocked() is blocked
+
+
+def test_windows_sends_ipv6_into_the_tunnel_and_cleans_up(monkeypatch, tmp_path):
+    commands = []
+
+    def run(command, **_kwargs):
+        commands.append(command)
+        return type("Result", (), {"returncode": 0, "stdout": b"", "stderr": b""})()
+
+    monkeypatch.setattr(netplatform.subprocess, "run", run)
+    logs = []
+    backend = netplatform.WindowsNet(logs.append, str(tmp_path))
+
+    backend.add_routes()
+    for route in ("::/1", "8000::/1"):
+        assert ["netsh", "interface", "ipv6", "add", "route", route,
+                "interface=LaptopProxyVPN", "metric=1", "store=active"] in commands
+    assert logs == []
+
+    commands.clear()
+    backend.clean_routes()
+    for route in ("::/1", "8000::/1"):
+        assert ["netsh", "interface", "ipv6", "delete", "route", route,
+                "interface=LaptopProxyVPN", "store=active"] in commands
+
+
+def test_windows_warns_when_ipv6_could_not_be_routed(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        netplatform.subprocess, "run",
+        lambda command, **_k: type("Result", (), {"returncode": int("ipv6" in command)})())
+    logs = []
+    netplatform.WindowsNet(logs.append, str(tmp_path)).add_routes()
+    assert len(logs) == 1 and "IPv6" in logs[0]
+
+
 @pytest.mark.parametrize("argv", [
     [],                         # missing verb
     ["bogus"],                  # unknown verb
@@ -70,9 +207,10 @@ def test_parse_args_rejects_bad_input(argv):
 
 
 def test_parse_args_accepts_valid_commands():
-    assert linux_helper.parse_args(["up", "1000"]) == ("up", 1000)
-    assert linux_helper.parse_args(["up", "0"]) == ("up", 0)
-    assert linux_helper.parse_args(["down"]) == ("down", None)
+    assert linux_helper.parse_args(["up", "1000"]) == ("up", 1000, "8.8.8.8")
+    assert linux_helper.parse_args(["up", "1000", "1.1.1.1"]) == ("up", 1000, "1.1.1.1")
+    assert linux_helper.parse_args(["up", "0"]) == ("up", 0, "8.8.8.8")
+    assert linux_helper.parse_args(["down"]) == ("down", None, None)
 
 
 def test_helper_refuses_to_act_for_a_different_uid():

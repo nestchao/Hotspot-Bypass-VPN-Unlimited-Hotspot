@@ -19,7 +19,8 @@ import java.util.concurrent.TimeUnit
  */
 internal class HostWifi(
     private val connectivity: ConnectivityManager,
-    private val host: InetAddress
+    private val host: InetAddress,
+    private val onFound: () -> Unit = {}
 ) : ConnectivityManager.NetworkCallback(), HostSockets {
     private val found = CountDownLatch(1)
 
@@ -36,9 +37,6 @@ internal class HostWifi(
         found.await(timeoutMs, TimeUnit.MILLISECONDS)
         return network != null
     }
-
-    /** Whether Android already uses this Wi-Fi for sockets that are not tied to a network. */
-    fun isDefault(): Boolean = network != null && network == connectivity.activeNetwork
 
     override fun tcp(): Socket = open(Socket()) { bindSocket(it) }
 
@@ -64,8 +62,10 @@ internal class HostWifi(
 
     override fun onLinkPropertiesChanged(changed: Network, link: LinkProperties) {
         if (link.routes.any { !it.isDefaultRoute && it.matches(host) }) {
+            val new = network != changed
             network = changed
             found.countDown()
+            if (new) onFound()
         }
     }
 
