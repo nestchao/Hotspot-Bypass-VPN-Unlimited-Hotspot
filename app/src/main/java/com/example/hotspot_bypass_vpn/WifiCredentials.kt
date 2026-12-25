@@ -3,6 +3,7 @@ package com.example.hotspot_bypass_vpn
 import android.content.Context
 import android.content.Intent
 import java.security.SecureRandom
+import java.util.Locale
 
 /**
  * Name and password of the Wi-Fi Direct network this phone hosts.
@@ -39,6 +40,11 @@ internal data class WifiCredentials(val ssid: String, val password: String) {
         private const val PASSWORD_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
         private const val GENERATED_LENGTH = 12
 
+        private val OBVIOUS = setOf(
+            "password", "password1", "password123", "1234567890", "0123456789", "12341234", "11223344", "12121212",
+            "123123123", "qwertyui", "qwertyuiop", "qwerty123", "1q2w3e4r", "iloveyou", "88888888a", "a1234567", "a12345678"
+        )
+
         /**
          * Returns the saved credentials, creating them on first use. An install that still has the
          * old shared password gets a new random one; a custom password is kept.
@@ -47,9 +53,11 @@ internal data class WifiCredentials(val ssid: String, val password: String) {
         fun loadOrCreate(context: Context): WifiCredentials {
             read(context)?.let { return it }
 
+            // The name stays when only the password is not good enough any more.
+            val savedSsid = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_SSID, null)
             val oldPrefs = context.getSharedPreferences(OLD_PREFS, Context.MODE_PRIVATE)
             val credentials = migrate(
-                oldSsid = oldPrefs.getString(KEY_SSID, null),
+                oldSsid = savedSsid ?: oldPrefs.getString(KEY_SSID, null),
                 oldPassword = oldPrefs.getString(KEY_PASSWORD, null)
             )
             save(context, credentials)
@@ -83,9 +91,15 @@ internal data class WifiCredentials(val ssid: String, val password: String) {
         fun passwordProblem(password: String): String? = when {
             password == OLD_SHARED_PASSWORD -> "This is the old default password, which is public. Choose another one."
             password.length !in 8..63 -> "Use 8 to 63 characters."
+            isObvious(password) -> "This password is too easy to guess. Choose another one."
             password.any { it !in ' '..'~' } -> "Use only English letters, numbers and symbols."
             else -> null
         }
+
+        /** The same character again and again, a row such as 12345678, or one that everybody tries first. */
+        private fun isObvious(password: String) =
+            password.zipWithNext { a, b -> b - a }.distinct().let { it.size == 1 && it[0] in -1..1 } ||
+                password.lowercase(Locale.ROOT) in OBVIOUS
 
         internal fun migrate(oldSsid: String?, oldPassword: String?) = WifiCredentials(
             ssid = oldSsid ?: DEFAULT_SSID,

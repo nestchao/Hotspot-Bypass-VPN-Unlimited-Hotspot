@@ -125,6 +125,33 @@ class ProxyServerIntegrationTest {
     }
 
     @Test
+    fun oneDeviceCannotOpenUdpTargetsWithoutLimit() {
+        val targets = List(3) { UdpEchoServer().also { resources.add(it) } }
+        val proxy = startProxy(coreThreads = 1, maxThreads = 4, perClient = 4, udpTargets = 2)
+        val control = openUdpAssociation(proxy.localPort()).also { resources.add(it) }
+        val socket = DatagramSocket().apply { soTimeout = 2_000 }.also { resources.add(it) }
+        assertUdpEcho(socket, control.relayPort, targets[0].port, "first")
+        assertUdpEcho(socket, control.relayPort, targets[1].port, "second")
+
+        socket.soTimeout = 300
+        val request = Socks5Parser.buildUdpHeader(InetAddress.getByName("127.0.0.1"), targets[2].port) + 1
+        socket.send(DatagramPacket(request, request.size, InetAddress.getByName("127.0.0.1"), control.relayPort))
+        try {
+            socket.receive(DatagramPacket(ByteArray(100), 100))
+            throw AssertionError("A third target was opened")
+        } catch (_: SocketTimeoutException) {
+        }
+
+        socket.soTimeout = 2_000
+        assertUdpEcho(socket, control.relayPort, targets[0].port, "the open ones still work")
+        control.close() // gives its targets back
+        assertTrue(awaitCondition { proxy.clients.values.sumOf { it.udpTargets.get() } == 0 })
+        val next = openUdpAssociation(proxy.localPort()).also { resources.add(it) }
+        val other = DatagramSocket().apply { soTimeout = 2_000 }.also { resources.add(it) }
+        assertUdpEcho(other, next.relayPort, targets[2].port, "there is room again")
+    }
+
+    @Test
     fun shutdownClosesActiveTcpAndUdpConnections() {
         val echo = TcpEchoServer().also { resources.add(it) }
         val udpEcho = UdpEchoServer().also { resources.add(it) }
@@ -240,6 +267,7 @@ class ProxyServerIntegrationTest {
         coreThreads: Int,
         maxThreads: Int,
         perClient: Int,
+        udpTargets: Int = 16,
         policy: ProxyAccessPolicy = AllowAllPolicy,
         logger: ProxyLogger = ProxyLogger { _, _, _ -> }
     ): ProxyServer {
@@ -257,6 +285,7 @@ class ProxyServerIntegrationTest {
                 udpTargetTimeoutMs = 500,
                 udpIdleTimeoutMs = 2_000,
                 udpCleanupIntervalMs = 100,
+                maxUdpTargetsPerClient = udpTargets,
                 accessPolicy = policy
             ),
             logger

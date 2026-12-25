@@ -3,9 +3,13 @@ package share
 import (
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"golang.org/x/sys/windows"
 )
 
 const (
@@ -327,5 +331,22 @@ func TestMessagesAreReadable(t *testing.T) {
 	output, err := powershell("[Console]::OutputEncoding = [Text.Encoding]::UTF8\nConvertTo-Json -Compress -InputObject @{ name = $env:NAME }", "NAME=以太网 é")
 	if err != nil || !strings.Contains(string(output), "以太网 é") {
 		t.Fatalf("%q, %v", output, err)
+	}
+}
+
+// Any program of the user can put modules into their folders, or name a profiler. With administrator
+// rights, none of that may run.
+func TestScriptsIgnoreWhatTheUserSetUp(t *testing.T) {
+	folder := filepath.Join(t.TempDir(), "NetAdapter")
+	os.Mkdir(folder, 0o755)
+	os.WriteFile(filepath.Join(folder, "NetAdapter.psm1"), []byte("function Get-NetAdapter { 'planted' }"), 0o644)
+	t.Setenv("PSModulePath", filepath.Dir(folder)+";"+os.Getenv("PSModulePath"))
+	t.Setenv("COR_PROFILER", "{planted}")
+	output, err := powershell("(Get-Command Get-NetAdapter).Module.ModuleBase; $env:PSModulePath; \"profiler:$env:COR_PROFILER\"")
+	lines := strings.Fields(strings.ToLower(string(output)))
+	system, _ := windows.GetSystemDirectory()
+	own := strings.ToLower(filepath.Join(system, `WindowsPowerShell\v1.0\Modules`))
+	if err != nil || len(lines) != 3 || lines[0] != own+`\netadapter` || lines[1] != own || lines[2] != "profiler:" {
+		t.Fatalf("%q %v", lines, err)
 	}
 }

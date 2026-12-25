@@ -96,6 +96,7 @@ func browserFiles() string {
 }
 
 func main() {
+	cleanUp()
 	page, err := fs.Sub(files, "frontend")
 	if err != nil {
 		log.Fatal(err)

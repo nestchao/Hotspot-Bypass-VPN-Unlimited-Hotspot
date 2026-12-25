@@ -242,7 +242,7 @@ class MyVpnServiceTun2Socks : VpnService() {
                 .setMtu(1350) // LOWER MTU: 1350 is the "sweet spot" for gaming over proxies
                 .addAddress("10.0.0.2", 24)
                 .addRoute("0.0.0.0", 0) // Route EVERYTHING
-                // .addRoute("::", 0) // Uncomment if you want to block IPv6 leaks
+                // No IPv6 address, route or DNS server here: Android then blocks IPv6, so it cannot go around the VPN.
                 .addDisallowedApplication(packageName)
                 .addDnsServer("8.8.8.8")
                 .addDnsServer("1.1.1.1")

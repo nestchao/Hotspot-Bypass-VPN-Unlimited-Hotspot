@@ -147,7 +147,9 @@ internal class HostRelay(
         val appLock = Any()
         run {
             forward(local, { packet ->
-                synchronized(appLock) { app = packet.socketAddress }
+                // The VPN engine uses one socket. Another app on this phone must not get its answers.
+                val known = synchronized(appLock) { app ?: packet.socketAddress.also { app = it } }
+                if (packet.socketAddress != known) return@forward
                 guard.hello()
                 guard.send(packet.data, 0, packet.length)
                 traffic.add(down = false, packet.length)

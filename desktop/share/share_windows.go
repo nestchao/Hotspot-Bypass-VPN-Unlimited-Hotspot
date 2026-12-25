@@ -62,6 +62,9 @@ type undo struct {
 
 func New(vpn string) *Sharer { return &Sharer{vpn: vpn, run: powershell, cables: Cables} }
 
+// PowerShell adds the user's own folder of modules by itself, so it has to go in there too.
+const modules = "$env:PSModulePath = \"$PSHOME\\Modules\"\n"
+
 func powershell(script string, env ...string) ([]byte, error) {
 	system, err := windows.GetSystemDirectory()
 	if err != nil {
@@ -69,8 +72,8 @@ func powershell(script string, env ...string) ([]byte, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), scriptTime)
 	defer cancel()
-	c := exec.CommandContext(ctx, filepath.Join(system, `WindowsPowerShell\v1.0\powershell.exe`), "-NoProfile", "-NonInteractive", "-Command", script)
-	c.Env = append(os.Environ(), env...)
+	c := exec.CommandContext(ctx, filepath.Join(system, `WindowsPowerShell\v1.0\powershell.exe`), "-NoProfile", "-NonInteractive", "-Command", modules+script)
+	c.Env = append(environment(system), env...)
 	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	output, err := c.Output()
 	if err == nil {
@@ -88,6 +91,18 @@ func powershell(script string, env ...string) ([]byte, error) {
 		}
 	}
 	return nil, fmt.Errorf("Windows could not change its sharing: %w", err)
+}
+
+// environment is all that a script gets to see. The usual one is not safe for a program with
+// administrator rights: any other program can change the user's part of it, and could so make
+// PowerShell load its own code.
+func environment(system string) []string {
+	home := filepath.Join(system, `WindowsPowerShell\v1.0`)
+	return []string{
+		"SystemRoot=" + filepath.Dir(system), "windir=" + filepath.Dir(system), "SystemDrive=" + filepath.VolumeName(system),
+		"ComSpec=" + filepath.Join(system, "cmd.exe"), "Path=" + system + ";" + home, "PATHEXT=.COM;.EXE",
+		"PSModulePath=" + filepath.Join(home, "Modules"), "TEMP=" + os.TempDir(), "TMP=" + os.TempDir(),
+	}
 }
 
 // answer runs a script and reads what it says. Scripts can also report an error in there.

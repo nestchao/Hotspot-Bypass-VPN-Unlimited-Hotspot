@@ -30,6 +30,19 @@ func askForRights(args ...string) error {
 		windows.StringToUTF16Ptr(windows.ComposeCommandLine(args)), nil, windows.SW_SHOWNORMAL)
 }
 
+// cleanUp forgets settings of the page's browser that come from outside. Any program can set
+// them for the user, and one of them names the browser to start, here as administrator.
+func cleanUp() {
+	if !hasRights() {
+		return
+	}
+	for _, e := range os.Environ() {
+		if name, _, _ := strings.Cut(e, "="); strings.HasPrefix(strings.ToUpper(name), "WEBVIEW2_") {
+			os.Unsetenv(name)
+		}
+	}
+}
+
 func waitFor(pid int) {
 	if p, err := windows.OpenProcess(windows.SYNCHRONIZE, false, uint32(pid)); err == nil {
 		windows.WaitForSingleObject(p, uint32((10 * time.Second).Milliseconds()))

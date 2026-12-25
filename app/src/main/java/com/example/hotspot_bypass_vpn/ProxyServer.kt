@@ -67,6 +67,9 @@ class ProxyServer internal constructor(
         val udpTargetTimeoutMs: Int = 30_000,
         val udpIdleTimeoutMs: Long = 300_000L,
         val udpCleanupIntervalMs: Long = 120_000L,
+        // Each has a socket and a thread. Without a limit, one device could use up the phone's memory.
+        val maxUdpTargets: Int = 1024,
+        val maxUdpTargetsPerClient: Int = 512,
         val accessPolicy: ProxyAccessPolicy = WifiDirectAccessPolicy()
     ) {
         init {
@@ -82,6 +85,7 @@ class ProxyServer internal constructor(
             require(udpTargetTimeoutMs > 0)
             require(udpIdleTimeoutMs > 0)
             require(udpCleanupIntervalMs > 0)
+            require(maxUdpTargetsPerClient in 1..maxUdpTargets)
         }
     }
 
@@ -114,6 +118,7 @@ class ProxyServer internal constructor(
     private val activeTargetSockets = ConcurrentHashMap.newKeySet<Socket>()
     private val activeTcpSessions = ConcurrentHashMap.newKeySet<TcpSession>()
     private val udpAssociations = ConcurrentHashMap<Long, UdpAssociation>()
+    private val udpTargets = AtomicInteger(0)
 
     @Volatile private var serverSocket: ServerSocket? = null
     @Volatile private var clientPool: ThreadPoolExecutor? = null
@@ -368,7 +373,7 @@ class ProxyServer internal constructor(
                     handleTcpConnect(client, input, output, request, clientId, known.traffic)
                 }
                 Socks5Parser.COMMAND_UDP_ASSOCIATE ->
-                    handleUdpAssociate(client, input, output, clientIp, clientId, known.traffic)
+                    handleUdpAssociate(client, input, output, clientIp, clientId, known)
                 else -> {
                     sendReply(output, Socks5Parser.REPLY_COMMAND_NOT_SUPPORTED)
                     log(ProxyLogLevel.WARN, "[$clientId] Unsupported command: ${request.command}")
@@ -442,14 +447,14 @@ class ProxyServer internal constructor(
         output: OutputStream,
         clientIp: String,
         clientId: String,
-        traffic: Traffic
+        known: ProxyClient
     ) {
         var association: UdpAssociation? = null
         try {
             // Listen only on the address this client used, not on the phone's other networks.
             val relaySocket = DatagramSocket(0, client.localAddress)
             val associationId = udpAssociationSequence.incrementAndGet()
-            association = UdpAssociation(associationId, clientId, relaySocket, clientIp, traffic)
+            association = UdpAssociation(associationId, clientId, relaySocket, clientIp, known)
             udpAssociations[associationId] = association
 
             sendReply(output, Socks5Parser.REPLY_SUCCEEDED, relaySocket.localPort)
@@ -575,8 +580,9 @@ class ProxyServer internal constructor(
         private val clientId: String,
         private val relaySocket: DatagramSocket,
         private val clientIp: String,
-        private val traffic: Traffic
+        private val known: ProxyClient
     ) {
+        private val traffic = known.traffic
         private val open = AtomicBoolean(true)
         private val clientEndpoint = AtomicReference<InetSocketAddress?>(null)
         private val targetSockets = ConcurrentHashMap<String, DatagramSocket>()
@@ -633,9 +639,15 @@ class ProxyServer internal constructor(
             val key = "${targetAddress.hostAddress}:${target.targetPort}"
             // An open target socket means this address was already checked, so the check does not
             // run for every datagram.
-            if (!targetSockets.containsKey(key) && !config.accessPolicy.isTargetAllowed(targetAddress)) {
-                log(ProxyLogLevel.DEBUG, "[$clientId] Refused a UDP packet to a local address")
-                return
+            if (!targetSockets.containsKey(key)) {
+                if (!config.accessPolicy.isTargetAllowed(targetAddress)) {
+                    log(ProxyLogLevel.DEBUG, "[$clientId] Refused a UDP packet to a local address")
+                    return
+                }
+                if (udpTargets.get() >= config.maxUdpTargets || known.udpTargets.get() >= config.maxUdpTargetsPerClient) {
+                    log(ProxyLogLevel.DEBUG, "[$clientId] Dropped a UDP packet: too many targets")
+                    return
+                }
             }
             // Send the payload straight out of the receive buffer instead of copying it per datagram.
             val payload = DatagramPacket(
@@ -693,6 +705,8 @@ class ProxyServer internal constructor(
                 created.close()
                 return existing
             }
+            udpTargets.incrementAndGet()
+            known.udpTargets.incrementAndGet()
             startResponseListener(key, created)
             return created
         }
@@ -723,6 +737,8 @@ class ProxyServer internal constructor(
                 } finally {
                     targetSockets.remove(key, socket)
                     socket.close()
+                    udpTargets.decrementAndGet()
+                    known.udpTargets.decrementAndGet()
                 }
             }
         }

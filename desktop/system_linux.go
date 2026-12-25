@@ -12,6 +12,7 @@ import (
 func hasRights() bool              { return true }
 func askForRights(...string) error { return errors.New("not needed here") }
 func waitFor(int)                  {}
+func cleanUp()                     {}
 
 // startup returns what turns starting at sign-in on and off.
 func startup() func(bool) error {

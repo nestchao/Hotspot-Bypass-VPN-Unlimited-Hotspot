@@ -102,6 +102,14 @@ class HostRelayTest {
         }
         assertEquals("One control and one datagram socket to the host", 2, synchronized(opened) { opened.size })
 
+        // Another app on this phone finds the port. The answers still go to the first one.
+        val stranger = DatagramSocket().also { resources += it }
+        fun packet(text: String) = byteArrayOf(0, 0, 0, 1, 127, 0, 0, 1) + portBytes(echo.localPort) + text.toByteArray()
+        packet("stranger").let { stranger.send(DatagramPacket(it, it.size, loopback, relayPort)) }
+        packet("mine").let { udp.send(DatagramPacket(it, it.size, loopback, relayPort)) }
+        val answer = DatagramPacket(ByteArray(100), 100).also(udp::receive)
+        assertArrayEquals(packet("mine"), answer.data.copyOf(answer.length))
+
         control.close()
         assertTrue("UDP sockets stay open after the app is done", await { allClosed() })
     }

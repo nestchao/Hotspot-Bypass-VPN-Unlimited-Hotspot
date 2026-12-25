@@ -39,10 +39,10 @@ class WifiCredentialsTest {
 
     @Test
     fun unusablePasswordsAreRefused() {
-        listOf("87654321", "", "short77", "x".repeat(64), "pässword1").forEach {
+        listOf("87654321", "", "short77", "xy".repeat(32), "pässword1", "12345678", "99999999", "zyxwvuts", "Password1").forEach {
             assertNotNull("Accepted '$it'", WifiCredentials.passwordProblem(it))
         }
-        listOf("12345678", "x".repeat(63), "with space ~!").forEach {
+        listOf("12345679", "xy".repeat(31), "with space ~!", "my own password").forEach {
             assertNull("Refused '$it'", WifiCredentials.passwordProblem(it))
         }
     }

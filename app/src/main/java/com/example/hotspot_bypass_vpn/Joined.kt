@@ -3,6 +3,7 @@ package com.example.hotspot_bypass_vpn
 import java.io.DataInputStream
 import java.io.IOException
 import java.net.Socket
+import java.util.concurrent.atomic.AtomicInteger
 
 /** A device on this phone's Wi-Fi. The name is null when it has not told one, the address when it has none yet. */
 internal data class Joined(val name: String?, val ip: String?, val bytes: Long)
@@ -12,6 +13,7 @@ internal class ProxyClient(total: Traffic) {
     val traffic = Traffic(total)
     @Volatile var name: String? = null
     @Volatile var seen = 0L // in System.nanoTime
+    val udpTargets = AtomicInteger() // open now
 }
 
 /**

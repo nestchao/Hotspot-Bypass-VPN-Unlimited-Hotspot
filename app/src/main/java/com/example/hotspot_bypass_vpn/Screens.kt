@@ -1,5 +1,9 @@
 package com.example.hotspot_bypass_vpn
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.PersistableBundle
 import android.provider.Settings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -25,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -258,7 +263,7 @@ private fun ShareScreen(ui: Ui, act: Actions) {
             AppCard {
                 Value("Wi-Fi name", info.ssid)
                 Separator()
-                Value("Password", info.pass)
+                Value("Password", info.pass, secret = true)
                 Separator()
                 if (LocalConfiguration.current.fontScale > 1.15f) { // large letters need the whole width
                     Value("Proxy IP", info.ip, small = true)
@@ -416,15 +421,22 @@ private fun DrawScope.drawCode(code: Array<BooleanArray>) {
     }
 }
 
+/** A [secret] is not shown in the preview that Android makes of copied text, and keyboards do not suggest it. */
+private fun copy(context: Context, label: String, text: String, secret: Boolean) {
+    val clip = ClipData.newPlainText(label, text)
+    if (secret) clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+}
+
 @Composable
-private fun Value(label: String, value: String, small: Boolean = false) {
-    val clipboard = LocalClipboardManager.current
+private fun Value(label: String, value: String, small: Boolean = false, secret: Boolean = false) {
+    val context = LocalContext.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Text(label, fontSize = 14.sp, color = LocalLook.current.mute)
             SelectionContainer { Text(value, fontSize = if (small) 16.sp else 21.sp, lineHeight = if (small) 21.sp else 27.sp, fontWeight = FontWeight.Bold) }
         }
-        IconButton({ clipboard.setText(AnnotatedString(value)) }) {
+        IconButton({ copy(context, label, value, secret) }) {
             Icon(Pic.copy, contentDescription = "Copy the $label", tint = LocalLook.current.mute, modifier = Modifier.size(if (small) 20.dp else 24.dp))
         }
     }
