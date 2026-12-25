@@ -145,6 +145,18 @@ class ProxyServerIntegrationTest {
     }
 
     @Test
+    fun oneBusyPhoneCanHoldManyConnections() {
+        val echo = TcpEchoServer().also { resources.add(it) }
+        val limits = ProxyServer.Config()
+        val proxy = startProxy(limits.coreThreads, limits.maxThreads, limits.maxConnectionsPerClient)
+
+        val tunnels = List(240) { openTcpTunnel(proxy.localPort(), echo.port).also { resources.add(it) } }
+
+        tunnels.forEachIndexed { index, tunnel -> assertEcho(tunnel, "tunnel-$index") }
+        assertEquals(0, proxy.metrics().rejectedConnections)
+    }
+
+    @Test
     fun stopSucceedsWhileTheLastClientIsLeaving() {
         val echo = TcpEchoServer().also { resources.add(it) }
         // The bad moment is very short, so stop a little later each round to land on it.

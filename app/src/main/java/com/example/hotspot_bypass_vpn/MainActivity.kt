@@ -131,6 +131,7 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
     private var clientIp = mutableStateOf("192.168.49.1")
     private var clientPort = mutableStateOf("8080")
     private var selectedBand = mutableIntStateOf(1)
+    private var ownWifiBand = mutableStateOf<Int?>(null)
     private var selectedTab = mutableIntStateOf(0)
     private var showSettings = mutableStateOf(false)
 
@@ -462,6 +463,18 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
                             selectedLabelColor = MaterialTheme.colorScheme.background, // Adapts to Light or Dark
                             labelColor = MaterialTheme.colorScheme.onSurface      // Adapts to Black or White text
                         )
+                    )
+                }
+
+                // On two bands, the phone's radio may have to switch between them, which delays every packet.
+                ownWifiBand.value?.takeIf { it != selectedBand.intValue }?.let { band ->
+                    val name = if (band == 1) "2.4 GHz" else "5 GHz"
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        "This phone's own Wi-Fi is on $name. For less delay in games and calls, " +
+                            (if (isHostRunning.value) "stop sharing, then choose $name." else "choose $name here too."),
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
 
@@ -1033,6 +1046,7 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
 
         // SYNC STATES ON RESUME
         syncServiceStates()
+        ownWifiBand.value = wifiBand(ownWifiFrequency(this))
         if (vpnProblem.value == VpnProblem.BATTERY_LIMITED && isIgnoringBatteryOptimizations()) vpnProblem.value = null
     }
 

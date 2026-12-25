@@ -54,8 +54,9 @@ class ProxyServer internal constructor(
     internal data class Config(
         val port: Int = 8080,
         val coreThreads: Int = 16,
-        val maxThreads: Int = 256,
-        val maxConnectionsPerClient: Int = 128,
+        val maxThreads: Int = 512,
+        // A client uses one for every TCP connection, DNS lookup and UDP flow of all its apps together.
+        val maxConnectionsPerClient: Int = 256,
         val workerKeepAliveMs: Long = 60_000L,
         val connectTimeoutMs: Int = 15_000,
         val handshakeTimeoutMs: Int = 15_000,

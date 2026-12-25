@@ -9,8 +9,30 @@ import android.net.wifi.WifiManager
 import android.net.wifi.p2p.WifiP2pConfig
 import android.net.wifi.p2p.WifiP2pManager
 import android.os.*
+import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import android.util.Log
+
+// 2437 MHz = 2.4 GHz channel 6 | 5180 MHz = 5 GHz channel 36
+internal fun defaultShareFrequency(band: Int): Int = if (band == 1) 2437 else 5180
+
+/**
+ * The channel to share on. When this phone is on a Wi-Fi in the chosen band, that is the Wi-Fi's own
+ * channel: many phones have one radio for both, and switching between two channels delays every packet.
+ */
+internal fun shareFrequency(band: Int, ownWifiFrequency: Int?): Int =
+    ownWifiFrequency?.takeIf { wifiBand(it) == band } ?: defaultShareFrequency(band)
+
+/** The band number used by the band choice, or null when the phone is on no Wi-Fi or on another band. */
+internal fun wifiBand(frequency: Int?): Int? = when (frequency) {
+    in 2400..2500 -> 1
+    in 5150..5900 -> 2
+    else -> null
+}
+
+@Suppress("DEPRECATION")
+internal fun ownWifiFrequency(context: Context): Int? =
+    (context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager).connectionInfo?.frequency
 
 class HostService : Service() {
 
@@ -105,31 +127,42 @@ class HostService : Service() {
         // Android picks a random name and password, which the app shows as well.
         val wifi = credentials
         if (wifi != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            try {
-                // 2437MHz = 2.4GHz Channel 6 | 5180MHz = 5GHz Channel 36
-                val frequency = if (preferredBand == 1) 2437 else 5180
-
-                val config = WifiP2pConfig.Builder()
-                    .setNetworkName(wifi.ssid)
-                    .setPassphrase(wifi.password)
-                    .setGroupOperatingFrequency(frequency)
-                    .build()
-
-                p2pManager.createGroup(p2pChannel, config, object : WifiP2pManager.ActionListener {
-                    override fun onSuccess() {
-                        updateNotification("✓ Sharing Active")
-                    }
-                    override fun onFailure(reason: Int) {
-                        Log.e("HostService", "Config Group failed ($reason), trying legacy...")
-                        createLegacyGroup()
-                    }
-                })
-                return
-            } catch (e: Exception) {
-                Log.e("HostService", "Builder error: ${e.message}")
-            }
+            createGroup(wifi, shareFrequency(preferredBand, ownWifiFrequency(this)))
+        } else {
+            createLegacyGroup()
         }
-        createLegacyGroup()
+    }
+
+    @SuppressLint("MissingPermission")
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun createGroup(wifi: WifiCredentials, frequency: Int) {
+        try {
+            val config = WifiP2pConfig.Builder()
+                .setNetworkName(wifi.ssid)
+                .setPassphrase(wifi.password)
+                .setGroupOperatingFrequency(frequency)
+                .build()
+
+            p2pManager.createGroup(p2pChannel, config, object : WifiP2pManager.ActionListener {
+                override fun onSuccess() {
+                    updateNotification("✓ Sharing Active")
+                }
+                override fun onFailure(reason: Int) {
+                    // Sharing is not allowed on every channel a router may use.
+                    val default = defaultShareFrequency(preferredBand)
+                    if (frequency != default) {
+                        Log.w("HostService", "Sharing on $frequency MHz failed ($reason), trying $default MHz")
+                        createGroup(wifi, default)
+                        return
+                    }
+                    Log.e("HostService", "Config Group failed ($reason), trying legacy...")
+                    createLegacyGroup()
+                }
+            })
+        } catch (e: Exception) {
+            Log.e("HostService", "Builder error: ${e.message}")
+            createLegacyGroup()
+        }
     }
 
     @SuppressLint("MissingPermission")
