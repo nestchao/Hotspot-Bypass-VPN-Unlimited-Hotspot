@@ -1,16 +1,16 @@
 package tunnel
 
 import (
-	"errors"
 	"net"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/windows"
 	"golang.zx2c4.com/wireguard/windows/tunnel/winipcfg"
 )
 
-// Needs administrator rights, which the computers of GitHub have. Nothing has to answer: Windows
-// refuses to send what a rule forbids.
+// Asks real questions, because Windows may report a packet as sent although a rule dropped it.
+// Needs administrator rights and the internet, which the computers of GitHub have.
 func TestDNSOnlyThroughOneAdapter(t *testing.T) {
 	if !windows.GetCurrentProcessToken().IsElevated() {
 		t.Skip("needs administrator rights")
@@ -26,42 +26,65 @@ func TestDNSOnlyThroughOneAdapter(t *testing.T) {
 			online, best = uint64(r.InterfaceLUID), r.Metric+row.Metric
 		}
 	}
-	if online == 0 {
-		t.Skip("this computer is offline")
-	}
-	send := func(network, to string) error {
-		c, err := net.Dial(network, to)
+	answers := func(to string) bool {
+		c, err := net.Dial("udp4", to)
 		if err != nil {
-			return err
+			return false
 		}
 		defer c.Close()
-		_, err = c.Write([]byte{0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1})
-		return err
-	}
-	check := func(when, network, to string, allowed bool) {
-		t.Helper()
-		if err := send(network, to); allowed && err != nil || !allowed && !errors.Is(err, windows.WSAEACCES) {
-			t.Errorf("%s: %s to %s: %v", when, network, to, err)
+		for range 3 { // a packet can get lost
+			c.Write([]byte{0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1})
+			c.SetReadDeadline(time.Now().Add(time.Second))
+			if n, err := c.Read(make([]byte, 512)); err == nil && n > 0 {
+				return true
+			}
 		}
+		return false
+	}
+	connects := func(to string) bool {
+		c, err := net.DialTimeout("tcp4", to, 3*time.Second)
+		if err == nil {
+			c.Close()
+		}
+		return err == nil
 	}
 	const server = "8.8.8.8:53"
-	check("before", "udp4", server, true)
+	if !answers(server) || !connects(server) {
+		t.Skip("no DNS server answers here")
+	}
+	check := func(what string, got, want bool) {
+		t.Helper()
+		if got != want {
+			t.Errorf("%s: %v instead of %v", what, got, want)
+		}
+	}
 
 	right, err := onlyDNSThrough(online)
 	if err != nil {
 		t.Fatal(err)
 	}
-	check("the right adapter", "udp4", server, true)
+	check("UDP through the VPN's adapter", answers(server), true)
+	check("TCP through the VPN's adapter", connects(server), true)
 	right.Close()
 
 	other, err := onlyDNSThrough(online + 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	check("another adapter", "udp4", server, false)
-	check("another adapter", "tcp4", server, false)
-	check("inside this computer", "udp4", "127.0.0.1:53", true)
-	check("not DNS", "udp4", "8.8.8.8:54", true)
+	check("UDP elsewhere", answers(server), false)
+	check("TCP elsewhere", connects(server), false)
+	check("something else than DNS", connects("8.8.8.8:443"), true)
+	if l, err := net.ListenPacket("udp4", "127.0.0.1:53"); err == nil {
+		go func() {
+			b := make([]byte, 512)
+			if n, from, err := l.ReadFrom(b); err == nil {
+				l.WriteTo(b[:n], from)
+			}
+		}()
+		check("inside this computer", answers("127.0.0.1:53"), true)
+		l.Close()
+	}
 	other.Close()
-	check("after", "udp4", server, true)
+	check("UDP afterwards", answers(server), true)
+	t.Log("asked", server, "with and without the rule")
 }
