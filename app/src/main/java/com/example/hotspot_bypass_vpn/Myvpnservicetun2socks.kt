@@ -18,7 +18,8 @@ import kotlin.concurrent.thread
 
 class MyVpnServiceTun2Socks : VpnService() {
 
-    private var vpnInterface: ParcelFileDescriptor? = null
+    private val engineLock = Any()
+    private var engineRuns = false
     private var proxyIp = ""
     private var proxyPort = 0
     private var wakeLock: PowerManager.WakeLock? = null
@@ -31,7 +32,7 @@ class MyVpnServiceTun2Socks : VpnService() {
 
     companion object {
         const val ACTION_STOP = "com.example.hotspot_bypass_vpn.STOP"
-        var isServiceRunning = false // ADD THIS
+        @Volatile var isServiceRunning = false
 
         /** Tells the app what happened. This service runs in its own process. */
         const val ACTION_STATUS = "com.example.hotspot_bypass_vpn.VPN_STATUS"
@@ -212,28 +213,30 @@ class MyVpnServiceTun2Socks : VpnService() {
     }
 
     private fun shutdownService() {
-        // 1. Close the interface first to drop the system VPN route
-        try {
-            vpnInterface?.close()
-            vpnInterface = null
-        } catch (e: Exception) {}
-
-        // 2. Stop the native engine
-        try {
-            Engine.stop()
-        } catch (e: Exception) {}
-
-        // 3. Remove foreground status and stop
+        stopEngine()
         stopForeground(true)
         stopSelf()
 
         DebugUtils.log("Service shutdown sequence complete")
     }
 
+    /**
+     * Ends the VPN. The engine owns the VPN's file and closes it. When that fails, because the file was
+     * closed before or the engine is stopped a second time, the engine ends the whole process.
+     */
+    private fun stopEngine() = synchronized(engineLock) {
+        if (!engineRuns) return@synchronized
+        engineRuns = false
+        try {
+            Engine.stop()
+            DebugUtils.log("✓ tun2socks engine stopped")
+        } catch (e: Exception) {
+            DebugUtils.error("Error stopping engine", e)
+        }
+    }
+
     private fun startVpnWithTun2Socks() {
         try {
-            vpnInterface?.close()
-            vpnInterface = null
             Thread.sleep(500)
 
             DebugUtils.log("Setting up VPN interface...")
@@ -249,18 +252,15 @@ class MyVpnServiceTun2Socks : VpnService() {
                 .setSession("Hotspot Bypass VPN")
                 .setBlocking(true) // Crucial for gaming stability
 
-            vpnInterface = builder.establish()
-
+            val vpnInterface = builder.establish()
             if (vpnInterface == null) {
                 DebugUtils.error("Failed to establish VPN interface")
                 fail(VpnProblem.FAILED, "VPN not started: Android did not create the VPN.")
                 return
             }
 
-            val fd = vpnInterface!!.fd
-            DebugUtils.log("VPN interface established with fd: $fd")
-
-            startTun2Socks(fd)
+            DebugUtils.log("VPN interface established")
+            startTun2Socks(vpnInterface)
 
         } catch (e: Exception) {
             DebugUtils.error("Failed to start VPN", e)
@@ -270,7 +270,7 @@ class MyVpnServiceTun2Socks : VpnService() {
 
     // Runs on the proxy-check thread. Nothing has to wait here after Engine.start(): the old
     // version kept an extra thread waking every 500 ms for as long as the VPN was up.
-    private fun startTun2Socks(fd: Int) {
+    private fun startTun2Socks(vpnInterface: ParcelFileDescriptor) {
         try {
             val socksProxy = "socks5://" + (hostRelay?.let { "127.0.0.1:${it.port}" } ?: "$proxyIp:$proxyPort")
 
@@ -280,8 +280,6 @@ class MyVpnServiceTun2Socks : VpnService() {
             val key = engine.Key()
 
             // 2. Set the parameters using the Key object
-            // Note: The device must be "fd://<number>" for Android
-            key.setDevice("fd://$fd")
             key.setProxy(socksProxy)
             key.setMTU(1420L)
             // "info" logs every destination, and "warning" logs each one that fails.
@@ -292,8 +290,16 @@ class MyVpnServiceTun2Socks : VpnService() {
             // key.setDNS("8.8.8.8,8.8.4.4")
 
             // 3. Register the configuration and start the engine
-            Engine.insert(key)
-            Engine.start()
+            synchronized(engineLock) {
+                if (destroyed || !isServiceRunning) { // stopped in the meantime
+                    vpnInterface.close()
+                    return
+                }
+                key.setDevice("fd://${vpnInterface.detachFd()}")
+                Engine.insert(key)
+                Engine.start()
+                engineRuns = true
+            }
 
             DebugUtils.log("✓ tun2socks started successfully!")
             startRecoveryAlarm()
@@ -350,20 +356,7 @@ class MyVpnServiceTun2Socks : VpnService() {
         wakeLock?.let { if (it.isHeld) it.release() }
         wifiLock?.let { if (it.isHeld) it.release() }
 
-        try {
-            vpnInterface?.close()
-            vpnInterface = null
-            DebugUtils.log("✓ VPN Interface closed (Routing removed)")
-        } catch (e: Exception) {
-            DebugUtils.error("Error closing interface", e)
-        }
-
-        try {
-            Engine.stop()
-            DebugUtils.log("✓ tun2socks engine stopped")
-        } catch (e: Exception) {
-            DebugUtils.error("Error stopping engine", e)
-        }
+        stopEngine()
         live?.close()
         usage?.close()
         hostRelay?.close()
