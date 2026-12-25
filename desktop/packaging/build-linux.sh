@@ -54,6 +54,20 @@ text $files/hotspot-bypass.desktop "$work/app/hotspot-bypass.desktop"
 cp $files/hotspot-bypass.png "$work/app/"
 printf '#!/bin/sh\nexec "$(dirname "$(readlink -f "$0")")/usr/lib/hotspot-bypass/%s" "$@"\n' $program > "$work/app/AppRun"
 chmod 755 "$work/app/AppRun"
-tool=build/appimagetool-$arch.AppImage
-[ -x $tool ] || { curl -fsSL "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-$arch.AppImage" -o $tool; chmod +x $tool; }
-ARCH=$arch $tool --appimage-extract-and-run "$work/app" "$out/$program-$arch.AppImage"
+# The tool, and the part that starts the AppImage on the user's computer. Fixed versions, so
+# that nobody can slip something into a release.
+case $arch in
+  x86_64) tool_sum=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0 start_sum=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d ;;
+  aarch64) tool_sum=f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158 start_sum=00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444 ;;
+  *) echo "no AppImage for $arch" >&2; exit 1 ;;
+esac
+get() { # address, file, SHA-256
+  [ -f "$2" ] || curl -fsSL "https://github.com/AppImage/$1" -o "$2"
+  echo "$3 *$2" | sha256sum -c --quiet
+}
+tool=build/appimagetool-1.9.1-$arch.AppImage
+start=build/appimage-runtime-20251108-$arch
+get "appimagetool/releases/download/1.9.1/appimagetool-$arch.AppImage" $tool $tool_sum
+get "type2-runtime/releases/download/20251108/runtime-$arch" $start $start_sum
+chmod +x $tool
+ARCH=$arch $tool --appimage-extract-and-run --runtime-file $start "$work/app" "$out/$program-$arch.AppImage"

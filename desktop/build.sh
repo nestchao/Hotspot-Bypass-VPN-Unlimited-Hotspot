@@ -9,6 +9,10 @@ echo "07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51 *$wintun"
 go run ./resources "$version"
 for arch in "${@:-amd64}"; do
   GOOS=windows GOARCH=$arch go build -trimpath -tags desktop,production -ldflags "-s -w -H windowsgui" -o "build/$arch/Hotspot Bypass VPN.exe" .
-  unzip -quoj $wintun "wintun/bin/$arch/wintun.dll" -d "build/$arch"
+  if command -v unzip >/dev/null; then
+    unzip -quoj $wintun "wintun/bin/$arch/wintun.dll" -d "build/$arch"
+  else # Windows' own tar knows zip files
+    "$SYSTEMROOT/System32/tar.exe" -xf $wintun -C "build/$arch" --strip-components 3 "wintun/bin/$arch/wintun.dll"
+  fi
 done
 ls -l build/*/*.exe build/*/*.dll
