@@ -46,9 +46,10 @@ private object AndroidProxyLogger : ProxyLogger {
 class ProxyServer internal constructor(
     private val config: Config,
     private val logger: ProxyLogger,
-    private val traffic: Traffic = Traffic()
+    private val traffic: Traffic = Traffic(),
+    private val wayOut: WayOut = UsualWay
 ) {
-    internal constructor(traffic: Traffic) : this(Config(), AndroidProxyLogger, traffic)
+    internal constructor(traffic: Traffic, wayOut: WayOut) : this(Config(), AndroidProxyLogger, traffic, wayOut)
 
     internal constructor(config: Config) : this(config, ProxyLogger { _, _, _ -> })
 
@@ -168,6 +169,11 @@ class ProxyServer internal constructor(
 
         clientPool?.shutdownNow()
         logMetrics("Server stop requested")
+    }
+
+    /** After a change of the way out: UDP goes on over a new socket. A TCP connection stays where it is. */
+    internal fun useNewWayOut() {
+        for (association in udpAssociations.values) association.closeTargets()
     }
 
     internal fun awaitStarted(timeoutMs: Long = 5_000L): Boolean =
@@ -392,7 +398,7 @@ class ProxyServer internal constructor(
         clientId: String,
         traffic: Traffic
     ) {
-        val target = Socket().apply {
+        val target = wayOut.tcp().apply {
             tcpNoDelay = true
             keepAlive = true
             soTimeout = config.socketPollIntervalMs
@@ -405,7 +411,7 @@ class ProxyServer internal constructor(
             if (!running.get()) throw SocketException("Proxy server is stopping")
             // Look the name up once and connect to the address that was checked. A second lookup
             // could return a different address and get around the check.
-            val address = InetAddress.getByName(request.targetHost)
+            val address = wayOut.find(request.targetHost)
             if (!config.accessPolicy.isTargetAllowed(address)) {
                 sendReply(output, Socks5Parser.REPLY_NOT_ALLOWED)
                 log(ProxyLogLevel.WARN, "[$clientId] Refused a TCP connection to a local address")
@@ -623,7 +629,7 @@ class ProxyServer internal constructor(
                 throw IOException("malformed SOCKS5 UDP header")
             }
 
-            val targetAddress = InetAddress.getByName(target.targetHost)
+            val targetAddress = wayOut.find(target.targetHost)
             val key = "${targetAddress.hostAddress}:${target.targetPort}"
             // An open target socket means this address was already checked, so the check does not
             // run for every datagram.
@@ -677,7 +683,7 @@ class ProxyServer internal constructor(
         }
 
         private fun createTargetSocket(key: String): DatagramSocket {
-            val created = DatagramSocket().apply {
+            val created = wayOut.udp().apply {
                 soTimeout = config.udpTargetTimeoutMs
                 receiveBufferSize = 128 * 1024
                 sendBufferSize = 128 * 1024
@@ -725,9 +731,15 @@ class ProxyServer internal constructor(
             if (!open.compareAndSet(true, false)) return
             guard.close()
             udpAssociations.remove(associationId, this)
-            for (socket in targetSockets.values) socket.close()
-            targetSockets.clear()
+            closeTargets()
             relaySocket.close()
+        }
+
+        fun closeTargets() {
+            for ((key, socket) in targetSockets) {
+                targetSockets.remove(key, socket)
+                socket.close()
+            }
         }
     }
 

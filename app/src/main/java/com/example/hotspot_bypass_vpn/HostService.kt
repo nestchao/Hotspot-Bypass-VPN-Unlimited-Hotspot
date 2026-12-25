@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
 import android.net.wifi.WifiManager
 import android.net.wifi.p2p.WifiP2pConfig
 import android.net.wifi.p2p.WifiP2pManager
@@ -39,6 +40,7 @@ internal fun ownWifiFrequency(context: Context): Int? =
 class HostService : Service() {
 
     private var proxyServer: ProxyServer? = null
+    private var wayOut: NotBackToTheLaptop? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
 
@@ -118,9 +120,17 @@ class HostService : Service() {
 
         if (proxyServer == null) {
             usage = Usage(this, Notice.SHARING, traffic)
-            proxyServer = ProxyServer(traffic)
+            var probe: DelayProbe? = null
+            val way = NotBackToTheLaptop(getSystemService(ConnectivityManager::class.java)) {
+                proxyServer?.useNewWayOut()
+                probe?.close()
+            }
+            probe = DelayProbe(wayOut = way)
+            wayOut = way
+            proxyServer = ProxyServer(traffic, way)
             proxyServer?.start()
-            live = LiveReport(this, LiveReport.SHARING, traffic, DelayProbe(), usage, ::joined)
+            way.open()
+            live = LiveReport(this, LiveReport.SHARING, traffic, probe, usage, ::joined)
         }
 
         setupWifiDirectGroup()
@@ -307,6 +317,8 @@ class HostService : Service() {
         live = null
         usage?.close()
         usage = null
+        wayOut?.close()
+        wayOut = null
         proxyServer?.stop()
         proxyServer = null
     }

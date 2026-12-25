@@ -160,11 +160,10 @@ func TestCountDevices(t *testing.T) {
 	e := func(a, b, c, d byte, kind uint32) neighbour {
 		return neighbour{Length: 6, Addr: [4]byte{a, b, c, d}, Type: kind}
 	}
-	if n := countDevices([]neighbour{e(192, 168, 137, 20, 3), e(192, 168, 137, 21, 3), e(192, 168, 137, 22, 2), e(192, 168, 137, 255, 4), e(192, 168, 1, 7, 3)}); n != 2 {
+	if n := countDevices([]neighbour{e(192, 168, 137, 20, 3), e(192, 168, 137, 21, 3), e(192, 168, 137, 174, 4), e(192, 168, 137, 22, 2), e(192, 168, 137, 255, 4), e(192, 168, 1, 7, 3)}); n != 3 {
 		t.Fatal(n)
 	}
-	Devices() // reading the real table must not crash
-	t.Log(Cables())
+	t.Log(Devices(), Cables()) // reading the real table must not crash
 }
 
 // fakeSharing stands in for the Windows objects, so that the real scripts can run here.

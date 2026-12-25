@@ -216,10 +216,10 @@ func Devices() int {
 }
 
 func countDevices(list []neighbour) (n int) {
-	const dynamic = 3
+	const dynamic, static = 3, 4 // Mobile Hotspot lists the devices that have joined as static
 	for _, e := range list {
 		a := netip.AddrFrom4(e.Addr).As4()
-		if e.Type == dynamic && e.Length == 6 && a[0] == 192 && a[1] == 168 && a[2] == 137 && a[3] != 1 && a[3] != 255 {
+		if (e.Type == dynamic || e.Type == static) && e.Length == 6 && a[0] == 192 && a[1] == 168 && a[2] == 137 && a[3] != 1 && a[3] != 255 {
 			n++
 		}
 	}

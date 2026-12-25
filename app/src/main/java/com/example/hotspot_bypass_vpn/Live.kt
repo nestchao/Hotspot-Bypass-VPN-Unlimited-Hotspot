@@ -39,7 +39,8 @@ internal class Traffic(private val total: Traffic? = null) {
  */
 internal class DelayProbe(
     private val proxy: () -> InetSocketAddress? = { null },
-    private val dns: InetSocketAddress = InetSocketAddress(InetAddress.getByAddress(byteArrayOf(8, 8, 8, 8)), 53)
+    private val dns: InetSocketAddress = InetSocketAddress(InetAddress.getByAddress(byteArrayOf(8, 8, 8, 8)), 53),
+    private val wayOut: WayOut = UsualWay
 ) : Closeable {
     private var way: Way? = null
     private var number = 0
@@ -57,7 +58,7 @@ internal class DelayProbe(
     }
 
     private fun open(): Way {
-        val through = proxy() ?: return Way(DatagramSocket(), dns, ByteArray(0), null)
+        val through = proxy() ?: return Way(wayOut.udp(), dns, ByteArray(0), null)
         val control = Socket()
         try {
             control.connect(through, 2_000)
