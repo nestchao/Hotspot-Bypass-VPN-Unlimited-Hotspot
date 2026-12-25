@@ -21,7 +21,7 @@ Free and open source. No root, no account, no ads.
 [![Download for Windows](https://img.shields.io/badge/Download-Windows-1d56d8?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/HotspotBypassVPNSetup.exe)
 [![Download for Linux](https://img.shields.io/badge/Download-Linux-1d56d8?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot_Bypass_VPN_Linux-x86_64.AppImage)
 
-<video src="https://github.com/user-attachments/assets/f05a300c-0927-4115-b465-559f34f79442" controls width="100%"></video>
+https://github.com/user-attachments/assets/f05a300c-0927-4115-b465-559f34f79442
 
 **[▶ Play it yourself in 3D](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/)**
 
