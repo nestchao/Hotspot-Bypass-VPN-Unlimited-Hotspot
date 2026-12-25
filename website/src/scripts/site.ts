@@ -42,12 +42,10 @@ $$('[data-lang-switch]').forEach((a) => a.addEventListener('click', () => {
 const heroBtn = $<HTMLAnchorElement>('#hero-dl');
 if (heroBtn) {
   const ua = navigator.userAgent;
-  const txt = $('#hero-dl-text')!, note = $('#os-note')!;
-  const otherLink = `<a href="${ds.downloadPage}">${ds.other}</a>`;
-  if (/Android/i.test(ua)) { heroBtn.href = ds.apk!; txt.textContent = ds.dlAndroid!; note.innerHTML = otherLink; }
-  else if (/Windows/i.test(ua)) { heroBtn.href = ds.installer!; txt.textContent = ds.dlWindows!; note.innerHTML = otherLink; }
-  else if (/Linux/i.test(ua)) { heroBtn.href = ds.appimage!; txt.textContent = ds.dlLinux!; note.innerHTML = otherLink; }
-  else { heroBtn.href = ds.downloadPage!; txt.textContent = ds.dlGeneric!; note.textContent = ds.noteOther!; }
+  const txt = $('#hero-dl-text')!;
+  if (/Android/i.test(ua)) { heroBtn.href = ds.apk!; txt.textContent = ds.dlAndroid!; }
+  else if (/Windows/i.test(ua)) { heroBtn.href = ds.installer!; txt.textContent = ds.dlWindows!; }
+  else if (/Linux/i.test(ua)) { heroBtn.href = ds.appimage!; txt.textContent = ds.dlLinux!; }
 }
 
 /* ---------- copy buttons ---------- */
@@ -111,29 +109,23 @@ if (guideTabs.length) {
   addEventListener('hashchange', fromHash);
 }
 
-/* feature showcase: auto-advance until the visitor picks one */
-const pf = $$('.pf-item');
-if (pf.length) {
-  let auto = !reduce, timerItem: HTMLElement | null = null;
-  const runBar = (tab: HTMLElement) => {
-    pf.forEach((t) => t.querySelector('.bar')!.classList.remove('run'));
-    if (!auto) return;
-    const bar = tab.querySelector<HTMLElement>('.bar')!;
-    void bar.offsetWidth; bar.classList.add('run'); timerItem = tab;
-  };
-  const select = wireTabs(pf, (tab, user) => { if (user) auto = false; runBar(tab); });
-  pf.forEach((t) => t.querySelector('.bar')!.addEventListener('animationend', () => {
-    if (auto && timerItem === t) select(pf[(pf.indexOf(t) + 1) % pf.length]);
-  }));
-  const stage = $('.pf')!;
-  if ('IntersectionObserver' in window && auto) {
-    let started = false;
-    new IntersectionObserver((es) => es.forEach((e) => {
-      pf.forEach((t) => (t.querySelector<HTMLElement>('.bar')!.style.animationPlayState = e.isIntersecting ? 'running' : 'paused'));
-      if (e.isIntersecting && !started) { started = true; runBar(pf[0]); }
-    }), { threshold: 0.3 }).observe(stage);
-  }
-}
+/* ---------- videos: one big button, then the browser's own controls ---------- */
+$$('.film').forEach((f) => {
+  const v = $<HTMLVideoElement>('video', f)!, b = $('.play', f)!;
+  v.controls = false;
+  b.addEventListener('click', () => { v.controls = true; v.play(); v.focus(); });
+  v.addEventListener('play', () => { b.hidden = true; $$<HTMLVideoElement>('.film video').forEach((o) => { if (o !== v) o.pause(); }); });
+  v.addEventListener('ended', () => { b.hidden = false; v.controls = false; v.load(); });
+});
+
+/* ---------- guide pictures: next and back ---------- */
+$$('.walk').forEach((walk) => {
+  const list = $('ol', walk)!, [back, next] = $$<HTMLButtonElement>('button', walk), at = $('span', walk)!, n = list.children.length;
+  const now = () => Math.round(list.scrollLeft / (list.clientWidth || 1));
+  const move = (d: number) => list.scrollTo({ left: ((now() + d + n) % n) * list.clientWidth, behavior: reduce ? 'auto' : 'smooth' });
+  back.addEventListener('click', () => move(-1)); next.addEventListener('click', () => move(1));
+  list.addEventListener('scroll', () => { at.textContent = `${now() + 1} / ${n}`; back.disabled = now() === 0; next.disabled = now() === n - 1; }, { passive: true });
+});
 
 /* ---------- FAQ search ---------- */
 const search = $<HTMLInputElement>('#faq-q');
@@ -160,22 +152,21 @@ addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimat
 onScroll();
 
 /* ---------- pointer spotlight on cards ---------- */
-$$('.feat, .dl-card, .panel').forEach((c) => c.addEventListener('pointermove', (e) => {
+$$('.dl-card, .panel').forEach((c) => c.addEventListener('pointermove', (e) => {
   const r = c.getBoundingClientRect();
   c.style.setProperty('--mx', `${e.clientX - r.left}px`); c.style.setProperty('--my', `${e.clientY - r.top}px`);
 }));
 
 if (!reduce) {
-  /* hero phone tilts toward the pointer */
-  const hero = $('.hero'), phone = $('.hero-device .phone');
-  if (hero && phone && matchMedia('(hover: hover)').matches) {
-    hero.addEventListener('pointermove', (e) => {
-      const r = hero.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
-      phone.style.setProperty('--ry', `${(x * 14).toFixed(2)}deg`); phone.style.setProperty('--rx', `${(-y * 10).toFixed(2)}deg`);
+  /* cards turn toward the pointer */
+  if (matchMedia('(hover: hover)').matches) $$('.tilt').forEach((c) => {
+    c.addEventListener('pointermove', (e) => {
+      const r = c.getBoundingClientRect();
+      c.style.setProperty('--ry', `${(((e.clientX - r.left) / r.width - 0.5) * 12).toFixed(2)}deg`);
+      c.style.setProperty('--rx', `${((0.5 - (e.clientY - r.top) / r.height) * 12).toFixed(2)}deg`);
     });
-    hero.addEventListener('pointerleave', () => { phone.style.setProperty('--ry', '0deg'); phone.style.setProperty('--rx', '0deg'); });
-  }
+    c.addEventListener('pointerleave', () => { c.style.removeProperty('--ry'); c.style.removeProperty('--rx'); });
+  });
 
   if ('IntersectionObserver' in window) {
     /* scroll reveal: content stays visible at rest; the animation only plays as it enters the screen */
@@ -183,11 +174,7 @@ if (!reduce) {
       if (!e.isIntersecting) return;
       e.target.classList.add('in'); io.unobserve(e.target);
     }), { threshold: 0.12 });
-    const groups: [string, boolean][] = [
-      ['section:not(.hero) .sec-head', false], ['.pf-grid', true], ['.feat', false], ['.diagram', true], ['.how-steps li', false],
-      ['.guide-grid', true], ['.cta .wrap > *', false], ['.dl-card', false], ['.dl-more > *', false], ['.dl-extra > *', false],
-      ['.qa', false], ['.stat', false], ['.log > li', false],
-    ];
+    const groups: [string, boolean][] = [['.film', true], ['.race', false], ['.tiles li', false], ['.guide-grid', true], ['.cta .wrap > *', false], ['.dl-card', false], ['.qa', false], ['.log > li', false]];
     groups.forEach(([sel, scale]) => $$(sel).forEach((el, i) => {
       if (el.getBoundingClientRect().top < innerHeight * 0.9) return;
       el.classList.add(scale ? 'reveal-scale' : 'reveal');
@@ -195,20 +182,6 @@ if (!reduce) {
       io.observe(el);
     }));
 
-    /* count-up numbers */
-    const ease = (t: number) => 1 - Math.pow(1 - t, 3);
-    const cio = new IntersectionObserver((es) => es.forEach((e) => {
-      if (!e.isIntersecting) return;
-      cio.unobserve(e.target);
-      const el = e.target as HTMLElement, end = Number(el.dataset.count), suf = el.dataset.suffix || '', t0 = performance.now();
-      const step = (now: number) => {
-        const p = Math.min(1, (now - t0) / 1500);
-        el.textContent = Math.round(end * ease(p)) + suf;
-        if (p < 1) requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
-    }), { threshold: 0.6 });
-    $$('[data-count]').forEach((el) => cio.observe(el));
   }
 } else {
   $$<SVGSVGElement>('svg').forEach((s) => s.pauseAnimations?.());

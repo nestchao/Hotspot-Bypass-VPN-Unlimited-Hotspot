@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Hotspot Bypass VPN</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body hidden>
+<p class="unseen" role="status" id="news"></p>
+<div class="window">
+<aside id="panel">
+  <div class="brand"><img src="logo.png" alt="" width="36" height="36">Hotspot Bypass VPN</div>
+  <ol id="line" aria-label="Connection"></ol>
+  <button class="plain how" data-go="guide"><svg data-icon="play"></svg>How it works</button>
+</aside>
+
+<main>
+  <nav aria-label="Main">
+    <button data-go="connection">Connection</button>
+    <button data-go="share">Share</button>
+    <button data-go="settings">Settings</button>
+  </nav>
+
+  <div class="update" id="update"><div><b>Update available</b><small id="updatetext"></small></div>
+    <button class="link" id="later">Later</button><button class="main" data-do="download">Download</button></div>
+
+  <section id="form">
+    <header><h1 tabindex="-1">Connect to your phone</h1>
+    <p>On the phone, open the app and tap START SERVICE. Copy the Wi-Fi name and password it shows.</p></header>
+    <form id="join" novalidate>
+      <div class="fields">
+        <div class="field"><label for="name">Wi-Fi name</label>
+          <div class="box"><input id="name" autocomplete="off" spellcheck="false" maxlength="32"></div></div>
+        <div class="field"><label for="password">Password</label>
+          <div class="box"><input id="password" type="password" autocomplete="off" spellcheck="false" maxlength="63" aria-describedby="wrong">
+          <button type="button" class="icon" id="eye" aria-label="Show the password" aria-pressed="false"><svg data-icon="eye"></svg></button></div></div>
+      </div>
+      <p class="wrong" id="wrong" role="alert"></p>
+      <div class="space"></div>
+      <div class="coach" id="coach">
+        <div class="note"><div><small>Step 2 of 2</small><b>Press this button to start</b><span>The first time takes a little longer.</span></div>
+        <button type="button" class="icon" id="closecoach" aria-label="Close the guide"><svg data-icon="cross"></svg></button></div>
+        <svg data-icon="down" class="arrow"></svg>
+      </div>
+      <div class="row"><button class="main" id="joinnow">Connect</button><button type="button" class="link" id="back">Back</button></div>
+    </form>
+  </section>
+
+  <section id="ready">
+    <header><h1 tabindex="-1">Ready to connect</h1><p id="readytext"></p></header>
+    <div class="card">
+      <div class="item"><div><b data-text="wifi"></b><small>Your phone, password saved</small></div><button class="link" id="other">Use another phone</button></div>
+      <div class="item"><div><b>Connect automatically</b><small>When the app opens and finds this phone</small></div><button class="switch" role="switch" data-setting="auto" aria-label="Connect automatically"></button></div>
+    </div>
+    <div class="space"></div>
+    <div class="row"><button class="main wide" data-do="connect">Connect</button></div>
+  </section>
+
+  <section id="failed">
+    <header><h1 tabindex="-1" id="failedtitle"></h1><p id="failedtext"></p></header>
+    <ol class="checks" id="failedchecks"></ol>
+    <p class="mute" id="faileddetails"></p>
+    <div class="space"></div>
+    <div class="row"><button class="main" id="again"></button><button class="link" id="change">Change the Wi-Fi name or password</button></div>
+  </section>
+
+  <section id="connecting">
+    <header><h1 tabindex="-1">Connecting…</h1><p>This takes a few seconds.</p></header>
+    <ol id="steps"></ol>
+    <div class="space"></div>
+    <div class="row"><button class="second" data-do="disconnect">Cancel</button></div>
+  </section>
+
+  <section id="connected">
+    <header><h1 tabindex="-1" id="connectedtitle"></h1><p id="connectedtext"></p></header>
+    <div class="card figures">
+      <dl><div><dt>Delay</dt><dd id="delay"></dd></div><div><dt>Download</dt><dd id="down"></dd></div><div><dt>Upload</dt><dd id="up"></dd></div><div><dt>Time</dt><dd id="time"></dd></div></dl>
+      <div class="chartnote"><span>Delay, last 5 minutes</span><span>Lines at 50 and 100 ms</span></div>
+      <svg id="chart" role="img" viewBox="0 0 299 112" preserveAspectRatio="none"><path class="area"/><path class="lines"/><path class="delay"/></svg>
+    </div>
+    <div class="space"></div>
+    <div class="row"><button class="second" data-do="disconnect">Disconnect</button><button class="link" data-go="share" data-share>Share with a console</button></div>
+  </section>
+
+  <section id="noanswer">
+    <header><h1 tabindex="-1">Your phone stopped answering</h1><p id="awaytext"></p></header>
+    <ol class="checks"><li>On the phone, open the app and check that sharing is on.</li><li>Keep the phone close to this laptop.</li><li>Turn off Battery Saver on the phone, then start sharing again.</li></ol>
+    <div class="space"></div>
+    <div class="row"><button class="main" data-do="connect">Try now</button><button class="second" data-do="disconnect">Disconnect</button><button class="link" data-go="activity">Open the activity log</button></div>
+  </section>
+
+  <section id="share">
+    <header><h1 tabindex="-1">Share with a console</h1><p>For game consoles, TVs and anything else that can’t run this app.</p></header>
+    <div class="picks" role="radiogroup" aria-label="How to share">
+      <label class="pick"><span><svg data-icon="wifi"></svg><input type="radio" name="how" value="wifi"></span><b>Wi-Fi hotspot</b><small>This laptop makes a Wi-Fi network that the console joins.</small></label>
+      <label class="pick"><span><svg data-icon="cable"></svg><input type="radio" name="how" value="cable"></span><b>Network cable</b><small>Plug a cable from this laptop into the console.</small></label>
+    </div>
+    <div class="card">
+      <div class="item" id="hotspotnote"><div><b>Network name and password</b><small>Windows sets them. They appear here when sharing starts.</small></div></div>
+      <div class="item" id="cablenote"><div><label for="cable">Network adapter</label><small>The one the cable is plugged into</small></div><select id="cable"></select></div>
+    </div>
+    <p class="wrong shareproblem" role="alert"></p>
+    <div class="space"></div>
+    <div class="row"><button class="main" id="startshare"></button><span id="sharefirst">Connect to your phone first. <button class="link" data-go="connection">Go to Connection</button></span></div>
+  </section>
+
+  <section id="sharing">
+    <header><h1 tabindex="-1">Sharing is on</h1><p id="sharetext"></p></header>
+    <div class="card" id="hotspot">
+      <div class="item"><div><small>Wi-Fi name</small><strong id="sharename"></strong></div><button class="icon" data-copy="sharename" aria-label="Copy the name"><svg data-icon="copy"></svg></button></div>
+      <div class="item"><div><small>Password</small><strong id="sharepassword"></strong></div><button class="icon" data-copy="sharepassword" aria-label="Copy the password"><svg data-icon="copy"></svg></button></div>
+    </div>
+    <p class="mute">Leave the console’s proxy settings off. Keep this laptop awake while you play.</p>
+    <p class="wrong shareproblem" role="alert"></p>
+    <div class="space"></div>
+    <div class="row"><button class="second" id="stopshare"></button></div>
+  </section>
+
+  <section id="settings">
+    <h1 tabindex="-1">Settings</h1>
+    <div class="card">
+      <div class="item"><div><b id="startuptext"></b><small id="startupnote"></small></div><button class="switch" role="switch" data-setting="startup" aria-labelledby="startuptext"></button></div>
+      <div class="item"><div><b>Connect automatically</b><small>When your phone is found</small></div><button class="switch" role="switch" data-setting="auto" aria-label="Connect automatically"></button></div>
+      <div class="item"><div><label for="theme">Colours</label><small>Light, dark, or the same as your system</small></div><select id="theme"><option value="system">Same as system</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+      <div class="item"><div><b id="version"></b><small id="versionnote"></small></div><button class="link" id="getnewer" data-do="download">Download</button></div>
+    </div>
+    <div class="advanced"><h2>Advanced</h2><p id="advancednote"></p>
+      <div class="fields">
+        <div class="field"><label for="address">Phone address</label><div class="box"><input id="address" autocomplete="off" spellcheck="false"></div></div>
+        <div class="field small"><label for="port">Port</label><div class="box"><input id="port" inputmode="numeric" autocomplete="off"></div></div>
+        <div class="field"><label for="dns">DNS server</label><div class="box"><input id="dns" autocomplete="off" spellcheck="false"></div></div>
+      </div>
+      <p class="wrong" id="wrongsetting" role="alert"></p></div>
+    <div class="space"></div>
+    <div class="row"><button class="link" data-go="activity">Open the activity log</button></div>
+  </section>
+
+  <section id="activity">
+    <header><h1 tabindex="-1">Activity log</h1><p>Copy this when you ask for help. It never lists the sites you visit.</p></header>
+    <ol class="card" id="log" tabindex="0" aria-label="Activity"></ol>
+    <div class="row"><button class="main" id="copylog">Copy log</button><button class="second" id="clearlog">Clear</button><button class="link" data-go="settings">Back to Settings</button></div>
+  </section>
+</main>
+
+<section id="guide">
+  <header class="row"><h1 tabindex="-1">How it works</h1><button class="main" id="gotit">Got it</button></header>
+  <video controls preload="none" poster="howto/laptop.webp" src="howto/laptop.mp4" aria-label="Video: how to connect the laptop to the phone"></video>
+  <ol class="how">
+    <li><div><b>On the phone, tap START SERVICE</b><small>Turn on mobile data and Wi‑Fi first.</small></div></li>
+    <li><div><b>Copy the Wi-Fi name and password</b><small>The phone shows them when it shares.</small></div></li>
+    <li><div><b>Click Connect on this laptop</b><small>The rest happens by itself.</small></div></li>
+  </ol>
+</section>
+</div>
+
+<footer id="test"><b>Test data</b><span>Nothing on this laptop changes. Show:</span>
+  <button data-show="first">First time</button><button data-show="ready">Ready</button><button data-show="connected">Connected</button><button data-show="offline">No internet</button><button data-show="failed">Next problem</button><button data-show="away">Phone stops answering</button><button data-show="back">Phone answers again</button><button data-show="update">Update</button>
+</footer>
+</body>
+</html>

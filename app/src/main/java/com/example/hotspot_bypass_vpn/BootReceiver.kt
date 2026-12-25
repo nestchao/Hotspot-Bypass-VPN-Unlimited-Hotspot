@@ -16,6 +16,8 @@ class BootReceiver : BroadcastReceiver() {
 
             if (wasHostRunning) {
                 val hostIntent = Intent(context, HostService::class.java)
+                // Also replaces the old shared password if the app was updated but not opened yet.
+                WifiCredentials.loadOrCreate(context).putInto(hostIntent)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     context.startForegroundService(hostIntent)
                 } else {

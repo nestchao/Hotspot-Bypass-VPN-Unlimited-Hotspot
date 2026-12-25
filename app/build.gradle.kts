@@ -6,8 +6,11 @@ plugins {
 
 // The released APKs are signed with the project's own key. The release
 // workflow decodes it to a file and sets ANDROID_KEYSTORE_PATH. Without it,
-// the debug build uses this computer's own debug key, as before.
+// both build types use this computer's own debug key.
 val projectKeystore: String? = System.getenv("ANDROID_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+
+// A release gets its number from its tag: the app compares it with the newest release on GitHub.
+val appVersion: String = System.getenv("APP_VERSION")?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "6.2.0"
 
 android {
     namespace = "com.example.hotspot_bypass_vpn"
@@ -17,8 +20,9 @@ android {
         applicationId = "com.example.hotspot_bypass_vpn"
         minSdk = 24
         targetSdk = 35
-        versionCode = 4
-        versionName = "6.1.3"
+        // 6.1.3 becomes 60103. Android only installs an update when this did not go down.
+        versionCode = appVersion.substringBefore('-').split('.').let { (major, minor, patch) -> major.toInt() * 10_000 + minor.toInt() * 100 + patch.toInt() }
+        versionName = appVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -40,12 +44,18 @@ android {
 
     buildTypes {
         getByName("debug") {
+            // -PscreensCopy makes a copy that installs next to the real app, to look at ScreensActivity.
+            if (project.hasProperty("screensCopy")) applicationIdSuffix = ".screens"
             if (projectKeystore != null) {
                 signingConfig = signingConfigs.getByName("project")
             }
         }
         release {
-            isMinifyEnabled = false
+            // The published APK is this build: unlike a debug build it is not debuggable.
+            signingConfig = signingConfigs.getByName(if (projectKeystore != null) "project" else "debug")
+            // Leaves out code and pictures that nothing uses, most of them from the libraries.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -64,6 +74,24 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    // The VPN engine is 12 MB for each processor type. Compressed, the download is less than half as big.
+    packaging {
+        jniLibs.useLegacyPackaging = true
+    }
+
+    // -PperPhoneType also builds a smaller APK for each processor type. Without it there is only
+    // app-release.apk, which works on all of them.
+    if (project.hasProperty("perPhoneType")) {
+        splits {
+            abi {
+                isEnable = true
+                reset()
+                include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+                isUniversalApk = true
+            }
+        }
     }
 }
 

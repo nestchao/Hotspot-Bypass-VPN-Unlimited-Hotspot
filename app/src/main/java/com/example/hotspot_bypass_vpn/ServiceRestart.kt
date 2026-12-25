@@ -9,7 +9,8 @@ import android.os.SystemClock
 import android.util.Log
 
 /**
- * Schedules [restartIntent] to start its foreground service again about a second from now.
+ * Schedules [restartIntent] to start its foreground service again [delayMs] from now. Calling it again
+ * with the same [requestCode] and action moves the alarm.
  * Used when the app is swiped away so sharing and the VPN come back on their own.
  * Prefers an exact alarm and falls back to an inexact one when exact alarms are not allowed.
  */
@@ -17,10 +18,11 @@ internal fun scheduleServiceRestart(
     context: Context,
     restartIntent: Intent,
     requestCode: Int,
-    logTag: String
+    logTag: String,
+    delayMs: Long = 1000L
 ) {
     val appContext = context.applicationContext
-    val flags = PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
+    val flags = PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     val pendingIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         PendingIntent.getForegroundService(appContext, requestCode, restartIntent, flags)
     } else {
@@ -28,7 +30,7 @@ internal fun scheduleServiceRestart(
     }
 
     val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-    val triggerTime = SystemClock.elapsedRealtime() + 1000L
+    val triggerTime = SystemClock.elapsedRealtime() + delayMs
     val type = AlarmManager.ELAPSED_REALTIME_WAKEUP
 
     fun setInexact() {
@@ -49,5 +51,32 @@ internal fun scheduleServiceRestart(
     } catch (e: SecurityException) {
         Log.e(logTag, "Exact alarm permission missing, using inexact fallback", e)
         setInexact()
+    }
+}
+
+/** Cancels what [scheduleServiceRestart] scheduled for the same action and [requestCode]. */
+internal fun cancelServiceRestart(context: Context, restartIntent: Intent, requestCode: Int) {
+    val appContext = context.applicationContext
+    val flags = PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+    val pendingIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        PendingIntent.getForegroundService(appContext, requestCode, restartIntent, flags)
+    } else {
+        PendingIntent.getService(appContext, requestCode, restartIntent, flags)
+    } ?: return
+    (appContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pendingIntent)
+    pendingIntent.cancel()
+}
+
+/**
+ * Repeats [attempt] until it succeeds, [stopped] says to give up, or [timeoutMs] has passed.
+ * It always tries at least once, so a timeout of 0 means a single attempt.
+ */
+internal fun tryFor(timeoutMs: Long, pauseMs: Long, stopped: () -> Boolean, attempt: () -> Boolean): Boolean {
+    val end = System.nanoTime() + timeoutMs * 1_000_000
+    while (true) {
+        if (attempt()) return true
+        if (stopped() || System.nanoTime() >= end) return false
+        Thread.sleep(pauseMs)
+        if (stopped()) return false
     }
 }

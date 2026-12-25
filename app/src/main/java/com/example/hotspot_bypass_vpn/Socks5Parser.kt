@@ -7,6 +7,7 @@ import java.net.InetAddress
 internal object Socks5Parser {
     const val VERSION = 5
     const val METHOD_NO_AUTH = 0
+    const val METHOD_NAME = 0x80 // of this app only: the client tells its name, see tellName
     const val METHOD_NOT_ACCEPTABLE = 0xFF
 
     const val COMMAND_CONNECT = 1
@@ -14,11 +15,12 @@ internal object Socks5Parser {
 
     const val REPLY_SUCCEEDED = 0
     const val REPLY_GENERAL_FAILURE = 1
+    const val REPLY_NOT_ALLOWED = 2
     const val REPLY_CONNECTION_REFUSED = 5
     const val REPLY_COMMAND_NOT_SUPPORTED = 7
     const val REPLY_ADDRESS_NOT_SUPPORTED = 8
 
-    data class Greeting(val supportsNoAuthentication: Boolean)
+    data class Greeting(val supportsNoAuthentication: Boolean, val tellsName: Boolean = false)
 
     data class Request(
         val command: Int,
@@ -47,8 +49,12 @@ internal object Socks5Parser {
         if (methodCount == 0) throw ProtocolException("SOCKS greeting did not include any methods")
 
         val methods = readExactly(input, methodCount, "authentication methods")
-        return Greeting(methods.any { (it.toInt() and 0xFF) == METHOD_NO_AUTH })
+        fun has(method: Int) = methods.any { (it.toInt() and 0xFF) == method }
+        return Greeting(has(METHOD_NO_AUTH), has(METHOD_NAME))
     }
+
+    fun readName(input: InputStream): String =
+        String(readExactly(input, readByte(input, "name length"), "name"), Charsets.UTF_8)
 
     fun readRequest(input: InputStream): Request {
         val version = readByte(input, "request version")

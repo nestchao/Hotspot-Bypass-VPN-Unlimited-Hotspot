@@ -3,112 +3,34 @@ package com.example.hotspot_bypass_vpn
 import android.Manifest
 import android.content.*
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.net.VpnService
-import android.os.Build
-import android.os.Bundle
-import android.provider.Settings
-import android.widget.Toast
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import android.net.wifi.p2p.WifiP2pGroup
 import android.net.wifi.p2p.WifiP2pInfo
 import android.net.wifi.p2p.WifiP2pManager
-import android.net.Uri
+import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
+import android.os.UserManager
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import java.io.IOException
+import java.net.InetSocketAddress
+import java.net.Proxy
 import kotlin.concurrent.thread
-import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
 
-// Dark Theme (Cyber)
-val DarkPurpleBg = Color(0xFF101719)
-val DarkCardPurple = Color(0xFF1A2427)
-val CyberTeal = Color(0xFF68D7CE)
-val CyberPurple = Color(0xFF92A7AE)
-
-// Light Theme (Clean)
-val LightBg = Color(0xFFF6F9F8)
-val LightSurface = Color(0xFFFFFFFF)
-val LightPrimaryTeal = Color(0xFF006E67)
-val LightSecondary = Color(0xFF476A70)
-
-private val DarkColorScheme = darkColorScheme(
-    primary = CyberTeal,
-    secondary = CyberPurple,
-    background = DarkPurpleBg,
-    surface = DarkCardPurple,
-    onBackground = Color.White,
-    onSurface = Color.White,
-    primaryContainer = CyberTeal.copy(alpha = 0.1f),
-    onPrimaryContainer = CyberTeal
-)
-
-private val LightColorScheme = lightColorScheme(
-    primary = LightPrimaryTeal,
-    secondary = LightSecondary,
-    background = LightBg,
-    surface = LightSurface,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    primaryContainer = LightPrimaryTeal.copy(alpha = 0.1f),
-    onPrimaryContainer = LightPrimaryTeal
-)
-
-@Composable
-fun BypassVPNTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit
-) {
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
-
-    MaterialTheme(
-        colorScheme = colorScheme,
-        // Add typography here if needed
-        content = content
-    )
-}
-
-data class HostInfo(
-    val ssid: String,
-    val pass: String,
-    val ip: String,
-    val port: String
-)
+private const val VPN_START_TIMEOUT_MS = 10_000L
 
 class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener {
 
@@ -118,16 +40,38 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
     private val intentFilter = IntentFilter()
 
     private var hostInfoState = mutableStateOf<HostInfo?>(null)
+    // Almost always this address, but Android can pick another one; see onConnectionInfoAvailable.
+    private var groupOwnerIp = "192.168.49.1"
     private var logState = mutableStateListOf<String>()
     private var clientIp = mutableStateOf("192.168.49.1")
     private var clientPort = mutableStateOf("8080")
     private var selectedBand = mutableIntStateOf(1)
+    private var ownWifiBand = mutableStateOf<Int?>(null)
+    private var autostartOff = mutableStateOf(false)
     private var selectedTab = mutableIntStateOf(0)
-    private var showSettings = mutableStateOf(false)
+    private var page = mutableStateOf(Page.HOME)
 
     // --- CRITICAL STATES ---
     private var isHostRunning = mutableStateOf(false)
     private var isClientRunning = mutableStateOf(false)
+    // Turns true when the VPN service itself says it is up; isClientRunning is already true while it starts.
+    private var isVpnReady = mutableStateOf(false)
+    private var coachPath = mutableStateOf(CoachPath.DONE)
+    private var onHostWifi = mutableStateOf(false)
+    private var vpnProblem = mutableStateOf<VpnProblem?>(null)
+    // When the VPN was asked to start, or null once the service has answered. See syncServiceStates.
+    private var vpnStartedAt: Long? = null
+
+    private lateinit var updates: Updates
+    private var newer = mutableStateOf<String?>(null)
+    private var newerLater = mutableStateOf(false)
+    private var askingForUpdate = false
+
+    // What the running service says about itself, while this screen is open.
+    private var live = mutableStateOf<Live?>(null)
+    private val speed = SpeedMeter()
+    private var answeredAt = 0L
+    private val liveHandler = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -140,488 +84,130 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
             addAction(WifiP2pManager.WIFI_P2P_THIS_DEVICE_CHANGED_ACTION)
         }
 
+        // From here to onDestroy, so that a failure is not missed while another app is in front.
+        ContextCompat.registerReceiver(
+            this, vpnStatusReceiver, IntentFilter(MyVpnServiceTun2Socks.ACTION_STATUS), ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+
         // Load saved band preference
         selectedBand.intValue = getSharedPreferences("bypass_vpn_prefs", Context.MODE_PRIVATE).getInt("selected_band", 1)
+
+        updates = Updates(this)
+        showUpdate()
+
+        coachPath.value = loadCoachPath(this)
+        // A connected device opens on its own page.
+        if (coachPath.value == CoachPath.CONNECT || isServiceRunning(MyVpnServiceTun2Socks::class.java)) selectedTab.intValue = 1
+        // Turning the device makes a new activity; stay on the same screen.
+        savedInstanceState?.let {
+            selectedTab.intValue = it.getInt("tab")
+            page.value = Page.valueOf(it.getString("page") ?: Page.HOME.name)
+        } ?: showTabFrom(intent)
 
         checkPermissions()
 
         setContent {
-            val isDarkMode = isSystemInDarkTheme()  // Call directly, not in wrapper
-            val colorScheme = if (isDarkMode) DarkColorScheme else LightColorScheme
-
-            MaterialTheme(colorScheme = colorScheme) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    MainScreen()
-                }
+            BypassVPNTheme {
+                BackHandler(enabled = page.value != Page.HOME) { page.value = Page.HOME }
+                App(state(), actions)
             }
         }
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
-    @Composable
-    fun MainScreen() {
-        Scaffold(
-            topBar = {
-                if (showSettings.value) {
-                    CenterAlignedTopAppBar(
-                        title = { Text("Settings", fontWeight = FontWeight.Black, fontSize = 18.sp) },
-                        navigationIcon = {
-                            IconButton(onClick = { showSettings.value = false }) {
-                                Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                            }
-                        },
-                        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.background,
-                            titleContentColor = MaterialTheme.colorScheme.primary
-                        )
-                    )
-                } else {
-                    CenterAlignedTopAppBar(
-                        title = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.app_logo),
-                                    contentDescription = "App Logo",
-                                    modifier = Modifier.size(32.dp).clip(RoundedCornerShape(4.dp))
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Column {
-                                    Text("BYPASS VPN", fontWeight = FontWeight.Black, fontSize = 18.sp)
-                                    Text(
-                                        when {
-                                            isHostRunning.value -> "Host service running"
-                                            isClientRunning.value -> "VPN service running"
-                                            else -> "Ready to connect"
-                                        },
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        },
-                        actions = {
-                            IconButton(onClick = { showSettings.value = true }) {
-                                Icon(Icons.Default.Settings, contentDescription = "Settings")
-                            }
-                        },
-                        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.background,
-                            titleContentColor = MaterialTheme.colorScheme.primary
-                        )
-                    )
-                }
+    // A tap on a notification.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        showTabFrom(intent)
+    }
+
+    private fun showTabFrom(intent: Intent?) {
+        val tab = intent?.getIntExtra(Notice.EXTRA_TAB, -1) ?: -1
+        if (tab < 0) return
+        selectedTab.intValue = tab
+        page.value = Page.HOME
+    }
+
+    private fun state() = Ui(
+        page = page.value, tab = selectedTab.intValue, sharing = isHostRunning.value, details = hostInfoState.value,
+        vpn = isClientRunning.value, vpnReady = isVpnReady.value, onHostWifi = onHostWifi.value && !isHostRunning.value, live = live.value,
+        band = selectedBand.intValue, ownBand = ownWifiBand.value, address = clientIp.value, port = clientPort.value,
+        problem = vpnProblem.value, autostartOff = autostartOff.value, coach = coachPath.value, log = logState.toList(),
+        version = updates.own, newer = newer.value, newerLater = newerLater.value
+    )
+
+    private val actions = object : Actions {
+        override fun open(page: Page) { this@MainActivity.page.value = page }
+        override fun choose(tab: Int) { selectedTab.intValue = tab }
+        override fun coach(path: CoachPath) {
+            setCoachPath(path)
+            if (path == CoachPath.SHARE) selectedTab.intValue = 0
+            if (path == CoachPath.CONNECT) selectedTab.intValue = 1
+        }
+        override fun band(band: Int) {
+            selectedBand.intValue = band
+            getSharedPreferences("bypass_vpn_prefs", Context.MODE_PRIVATE).edit().putInt("selected_band", band).apply()
+        }
+        override fun startSharing() = handleStartHost()
+        override fun stopSharing() = handleStopHost()
+        override fun address(ip: String, port: String) {
+            clientIp.value = ip
+            clientPort.value = port
+        }
+        override fun startVpn() = handleConnectClient()
+        override fun stopVpn() = handleStopClient()
+        override fun reconnect() = handleReconnectVPN()
+        override fun joined() { onHostWifi.value = true }
+        override fun openSettings(action: String) = this@MainActivity.openSettings(action)
+        override fun download() {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(NEWEST_APK)))
+            } catch (e: ActivityNotFoundException) {
+                Toast.makeText(this@MainActivity, "Open $NEWEST_APK in a browser.", Toast.LENGTH_LONG).show()
             }
-        ) { padding ->
-            Column(modifier = Modifier.padding(padding)) {
-                if (showSettings.value) {
-                    SettingsScreen()
-                } else {
-                TabRow(
-                    selectedTabIndex = selectedTab.intValue,
-                    containerColor = MaterialTheme.colorScheme.background,
-                    contentColor = MaterialTheme.colorScheme.primary,
-                    divider = {},                  // Removes the thin gray line for a cleaner look
-                    indicator = { tabPositions ->
-                        if (selectedTab.intValue < tabPositions.size) {
-                            TabRowDefaults.SecondaryIndicator(
-                                modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab.intValue]),
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                ) {
-                    // Tab 1: Share (Host)
-                    Tab(
-                        selected = selectedTab.intValue == 0,
-                        onClick = { selectedTab.intValue = 0 },
-                        text = {
-                            Text(
-                                "Share (Host)",
-                                // Use Theme primary color instead of hardcoded CyberTeal
-                                color = if (selectedTab.intValue == 0) MaterialTheme.colorScheme.primary else Color.Gray,
-                                fontWeight = if (selectedTab.intValue == 0) FontWeight.Bold else FontWeight.Normal
-                            )
-                        },
-                        icon = {
-                            Icon(
-                                Icons.Default.Share,
-                                contentDescription = null,
-                                tint = if (selectedTab.intValue == 0) MaterialTheme.colorScheme.primary else Color.Gray
-                            )
-                        }
-                    )
+        }
+        override fun notNow() {
+            updates.notNow()
+            showUpdate()
+        }
+        override fun credentials() = WifiCredentials.loadOrCreate(this@MainActivity)
+        override fun save(credentials: WifiCredentials) {
+            WifiCredentials.save(this@MainActivity, credentials)
+            if (isHostRunning.value) {
+                handleStopHost()
+                Handler(Looper.getMainLooper()).postDelayed({ handleStartHost() }, 2000)
+            }
+            page.value = Page.HOME
+        }
+    }
 
-                    // Tab 2: Connect (Client)
-                    Tab(
-                        selected = selectedTab.intValue == 1,
-                        onClick = { selectedTab.intValue = 1 },
-                        text = {
-                            Text(
-                                "Connect (Client)",
-                                color = if (selectedTab.intValue == 1) MaterialTheme.colorScheme.primary else Color.Gray,
-                                fontWeight = if (selectedTab.intValue == 1) FontWeight.Bold else FontWeight.Normal
-                            )
-                        },
-                        icon = {
-                            Icon(
-                                Icons.Default.VpnLock,
-                                contentDescription = null,
-                                tint = if (selectedTab.intValue == 1) MaterialTheme.colorScheme.primary else Color.Gray
-                            )
-                        }
-                    )
-                }
+    private fun setCoachPath(path: CoachPath) {
+        coachPath.value = path
+        saveCoachPath(this, path)
+    }
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(16.dp)
-                        .verticalScroll(rememberScrollState()),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    if (selectedTab.intValue == 0) {
-                        HostModeView()
-                    } else {
-                        ClientModeView()
-                    }
+    private fun showUpdate() {
+        newer.value = updates.newer
+        newerLater.value = updates.later
+    }
 
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    DebugLogSection()
-                }
-                }
+    /** Asks at most once a day. Without internet it stays quiet and asks again when the app is opened. */
+    private fun lookForUpdate() {
+        if (askingForUpdate || !updates.isDue) return
+        askingForUpdate = true
+        // This app does not use its own VPN, so on the other phone's Wi-Fi it asks through that phone.
+        val port = clientPort.value.toIntOrNull()?.takeIf { it in 1..65535 } ?: 8080
+        val proxy = if (isVpnReady.value) Proxy(Proxy.Type.SOCKS, InetSocketAddress.createUnresolved(clientIp.value.trim(), port)) else Proxy.NO_PROXY
+        thread {
+            val found = try { newestVersion(proxy) } catch (e: IOException) { null }
+            runOnUiThread {
+                askingForUpdate = false
+                if (found != null) updates.found(found)
+                showUpdate()
             }
         }
     }
 
-    @Composable
-    fun SettingsScreen() {
-        val prefs = remember { getSharedPreferences("bypass_vpn_prefs", Context.MODE_PRIVATE) }
-        var ssid by remember { mutableStateOf(prefs.getString("wifi_ssid", "DIRECT-HotspotBypass") ?: "DIRECT-HotspotBypass") }
-        var password by remember { mutableStateOf(prefs.getString("wifi_password", "87654321") ?: "87654321") }
-        var passwordVisible by remember { mutableStateOf(false) }
-
-        Card(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("Wi-Fi Settings", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                Spacer(modifier = Modifier.height(16.dp))
-
-                OutlinedTextField(
-                    value = ssid,
-                    onValueChange = { ssid = it },
-                    label = { Text("SSID") },
-                    modifier = Modifier.fillMaxWidth(),
-                    leadingIcon = { Icon(Icons.Default.Wifi, null) },
-                    shape = RoundedCornerShape(12.dp),
-                    singleLine = true
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text("Password") },
-                    modifier = Modifier.fillMaxWidth(),
-                    leadingIcon = { Icon(Icons.Default.Lock, null) },
-                    trailingIcon = {
-                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                            Icon(
-                                if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = if (passwordVisible) "Hide password" else "Show password"
-                            )
-                        }
-                    },
-                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    shape = RoundedCornerShape(12.dp),
-                    singleLine = true
-                )
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                Button(
-                    onClick = {
-                        prefs.edit()
-                            .putString("wifi_ssid", ssid)
-                            .putString("wifi_password", password)
-                            .apply()
-                        if (isHostRunning.value) {
-                            handleStopHost()
-                            Handler(Looper.getMainLooper()).postDelayed({
-                                handleStartHost()
-                            }, 2000)
-                        }
-                        showSettings.value = false
-                    },
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.background
-                    ),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Icon(Icons.Default.Save, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("SAVE", fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                }
-            }
-        }
-    }
-
-    @Composable
-    fun HostModeView() {
-        Text("Share your connection", modifier = Modifier.fillMaxWidth(), fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text("Use this phone as the host for other devices.", modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(modifier = Modifier.height(20.dp))
-        StatusCard(
-            title = "Hotspot Sharing",
-            isActive = isHostRunning.value,
-            activeColor = Color(0xFF4CAF50),
-            icon = Icons.Default.CellTower
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        SetupSteps(listOf(
-            "Turn on mobile data and Wi-Fi on this phone.",
-            "Start sharing, then copy the network and proxy details below.",
-            "On each client, join this Wi-Fi network and start its VPN."
-        ))
-        Spacer(modifier = Modifier.height(16.dp))
-
-        if (isClientRunning.value) {
-            ConflictCard(message = "VPN Client is currently active. You cannot share while connected to another proxy.")
-        }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            // FIXED: Uses the theme surface color instead of hardcoded CardPurple
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("Wi-Fi settings", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Wi-Fi Band:", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
-                    FilterChip(
-                        selected = selectedBand.intValue == 1,
-                        onClick = { 
-                            selectedBand.intValue = 1 
-                            getSharedPreferences("bypass_vpn_prefs", Context.MODE_PRIVATE).edit().putInt("selected_band", 1).apply()
-                        },
-                        label = { Text("2.4 GHz") },
-                        enabled = !isHostRunning.value && !isClientRunning.value,
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.background, // Adapts to Light or Dark
-                            labelColor = MaterialTheme.colorScheme.onSurface      // Adapts to Black or White text
-                        )
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    FilterChip(
-                        selected = selectedBand.intValue == 2,
-                        onClick = { 
-                            selectedBand.intValue = 2 
-                            getSharedPreferences("bypass_vpn_prefs", Context.MODE_PRIVATE).edit().putInt("selected_band", 2).apply()
-                        },
-                        label = { Text("5 GHz") },
-                        enabled = !isHostRunning.value && !isClientRunning.value,
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.background, // Adapts to Light or Dark
-                            labelColor = MaterialTheme.colorScheme.onSurface      // Adapts to Black or White text
-                        )
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                if (!isHostRunning.value) {
-                    Button(
-                        onClick = { handleStartHost() },
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,    // Dynamic
-                            contentColor = MaterialTheme.colorScheme.background    // Dynamic
-                        ),
-                        shape = RoundedCornerShape(16.dp),
-                        enabled = !isClientRunning.value
-                    ) {
-                        Icon(Icons.Default.PlayArrow, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("START SERVICE", fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                    }
-                } else {
-                    Button(
-                        onClick = { handleStopHost() },
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFB00020), // Standard Red
-                            contentColor = Color.White
-                        ),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Icon(Icons.Default.Stop, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("STOP SERVICE", fontWeight = FontWeight.ExtraBold)
-                    }
-                }
-            }
-        }
-
-        // Host Info Card (Update for contrast)
-        AnimatedVisibility(visible = hostInfoState.value != null) {
-            hostInfoState.value?.let { info ->
-                Spacer(modifier = Modifier.height(16.dp))
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isSystemInDarkTheme()) Color(0xFF1B2E1C) else Color(0xFFE8F5E9)
-                    ),
-                    border = BorderStroke(1.dp, Color(0xFF4CAF50))
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Info, contentDescription = null, tint = Color(0xFF4CAF50))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Details for every client", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                        }
-                        Divider(modifier = Modifier.padding(vertical = 8.dp), color = Color(0xFF4CAF50).copy(alpha = 0.3f))
-                        InfoRow(label = "SSID", value = info.ssid)
-                        InfoRow(label = "Password", value = info.pass)
-                        InfoRow(label = "Proxy IP", value = info.ip)
-                        InfoRow(label = "Proxy Port", value = info.port)
-                    }
-                }
-            }
-        }
-    }
-
-    @Composable
-    fun ClientModeView() {
-        Text("Connect to a host", modifier = Modifier.fillMaxWidth(), fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text("Route this device through the host phone.", modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(modifier = Modifier.height(20.dp))
-        StatusCard(
-            title = "VPN Tunnel",
-            isActive = isClientRunning.value,
-            activeColor = Color(0xFF2196F3),
-            icon = Icons.Default.Security
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        SetupSteps(listOf(
-            "Join the host phone's Wi-Fi network in Android settings.",
-            "Enter the proxy IP and port shown on the host.",
-            "Start the VPN and approve Android's connection prompt."
-        ))
-        Spacer(modifier = Modifier.height(16.dp))
-
-        if (isHostRunning.value) {
-            ConflictCard(message = "Hotspot Sharing is currently active. You cannot start a VPN while sharing your own connection.")
-        }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            // FIXED: Uses the theme surface color
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("Host address", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                Spacer(modifier = Modifier.height(12.dp))
-
-                OutlinedTextField(
-                    value = clientIp.value,
-                    onValueChange = { clientIp.value = it },
-                    label = { Text("Host IP Address") },
-                    modifier = Modifier.fillMaxWidth(),
-                    leadingIcon = { Icon(Icons.Default.Lan, null) },
-                    shape = RoundedCornerShape(12.dp),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    enabled = !isClientRunning.value && !isHostRunning.value
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                OutlinedTextField(
-                    value = clientPort.value,
-                    onValueChange = { clientPort.value = it },
-                    label = { Text("Port") },
-                    modifier = Modifier.fillMaxWidth(),
-                    leadingIcon = { Icon(Icons.Default.Numbers, null) },
-                    shape = RoundedCornerShape(12.dp),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    enabled = !isClientRunning.value && !isHostRunning.value
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                if (!isClientRunning.value) {
-                    Button(
-                        onClick = { handleConnectClient() },
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.background
-                        ),
-                        shape = RoundedCornerShape(16.dp),
-                        enabled = !isHostRunning.value
-                    ) {
-                        Icon(Icons.Default.PlayArrow, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("START VPN", fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                    }
-                } else {
-                    Button(
-                        onClick = { handleStopClient() },
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFB00020),
-                            contentColor = Color.White
-                        ),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Icon(Icons.Default.Stop, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("STOP VPN", fontWeight = FontWeight.ExtraBold)
-                    }
-                }
-            }
-        }
-
-        if (isClientRunning.value) {
-            Spacer(modifier = Modifier.height(8.dp))
-            OutlinedButton(
-                onClick = { handleReconnectVPN() },
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = MaterialTheme.colorScheme.primary
-                ),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Icon(Icons.Default.Refresh, null)
-                Spacer(Modifier.width(8.dp))
-                Text("RECONNECT VPN", fontWeight = FontWeight.Bold)
-            }
-        }
-    }
+    private fun closeCoach() = setCoachPath(CoachPath.DONE)
 
     private fun handleReconnectVPN() {
         logState.add("Reconnecting VPN...")
@@ -638,166 +224,15 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
         }
     }
 
-    @Composable
-    fun ConflictCard(message: String) {
-        Card(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = if (isSystemInDarkTheme()) Color(0xFF3D0000) else Color(0xFFFFEBEE)
-            ),
-            border = BorderStroke(1.dp, Color.Red)
-        ) {
-            Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Warning, contentDescription = null, tint = Color.Red)
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(message, fontSize = 13.sp, color = Color(0xFFB71C1C), fontWeight = FontWeight.Medium)
-            }
-        }
-    }
-
-    @Composable
-    fun SetupSteps(steps: List<String>) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text("HOW IT WORKS", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, letterSpacing = 1.sp)
-            Spacer(Modifier.height(8.dp))
-            steps.forEachIndexed { index, step ->
-                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.Top) {
-                    Text("${index + 1}.", modifier = Modifier.width(26.dp), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    Text(step, modifier = Modifier.weight(1f), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-    }
-
-    @Composable
-    fun StatusCard(title: String, isActive: Boolean, activeColor: Color, icon: ImageVector) {
-        val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-        val alpha by infiniteTransition.animateFloat(
-            initialValue = 0.3f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(animation = tween(800, easing = LinearEasing), repeatMode = RepeatMode.Reverse),
-            label = "alpha"
-        )
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(
-                // Uses theme surface color
-                containerColor = if (isActive) activeColor.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface
-            ),
-            border = BorderStroke(
-                width = if (isActive) 2.dp else 1.dp,
-                color = if (isActive) activeColor else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
-            )
-        ) {
-            Row(modifier = Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .background(if (isActive) activeColor else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = if (isActive) Color.White else Color.Gray,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(16.dp))
-
-                Column {
-                    Text(
-                        text = title,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                        color = MaterialTheme.colorScheme.onSurface // Adapts to Black/White
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(if (isActive) activeColor.copy(alpha = alpha) else Color.Gray))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (isActive) "SERVICE RUNNING" else "NOT RUNNING",
-                            color = if (isActive) activeColor else Color.Gray,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    @Composable
-    fun DebugLogSection() {
-        var showLogs by remember { mutableStateOf(false) }
-        val logBgColor = if (isSystemInDarkTheme()) Color(0xFF1E1E1E) else Color(0xFFE0E0E0)
-        val logTextColor = if (isSystemInDarkTheme()) Color(0xFF00E676) else Color(0xFF1B5E20)
-
-        Column(modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = { showLogs = !showLogs }) {
-                Icon(if (showLogs) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null)
-                Text(if (showLogs) "Hide Debug Logs" else "Show Debug Logs")
-            }
-            AnimatedVisibility(visible = showLogs) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(200.dp)
-                        .background(logBgColor, RoundedCornerShape(12.dp)) // Adaptive background
-                        .padding(12.dp)
-                ) {
-                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                        logState.asReversed().forEach { logLine ->
-                            Text(text = "➜ $logLine", fontSize = 11.sp, color = logTextColor) // Adaptive text
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    @Composable
-    fun InfoRow(label: String, value: String) {
-        val clipboardManager = LocalClipboardManager.current
-        Row(modifier = Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(label.uppercase(), fontSize = 10.sp, color = Color.Gray, fontWeight = FontWeight.Bold)
-                Text(
-                    value,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 15.sp,
-                    color = MaterialTheme.colorScheme.onSurface // Dynamic color
-                )
-            }
-            IconButton(
-                onClick = {
-                    clipboardManager.setText(AnnotatedString(value))
-                },
-                modifier = Modifier
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f), CircleShape) // Subtle contrast
-                    .size(36.dp)
-            ) {
-                Icon(
-                    Icons.Default.ContentCopy,
-                    contentDescription = "Copy $label",
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
-        }
-    }
-
     private fun handleStartHost() {
         if (checkHardwareStatus()) {
             if (!isIgnoringBatteryOptimizations()) {
-                requestIgnoreBatteryOptimizations()
+                Toast.makeText(this, "Choose \"Allow\" or \"No restrictions\", then start sharing again.", Toast.LENGTH_LONG).show()
+                openSettings(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
                 return
             }
             val intent = Intent(this, HostService::class.java).apply { putExtra("WIFI_BAND", selectedBand.intValue) }
+            WifiCredentials.loadOrCreate(this).putInto(intent)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 startForegroundService(intent)
             } else {
@@ -805,17 +240,17 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
             }
             isHostRunning.value = true
             logState.add("Starting Host Service...")
-            saveServiceState(hostRunning = true)
+            forgetLive()
+            saveServiceState(this, hostRunning = true)
         }
     }
 
     private fun handleStopHost() {
-        val intent = Intent(this, HostService::class.java).apply { action = "STOP" }
-        startService(intent)
+        stopSharing(this)
         hostInfoState.value = null
         isHostRunning.value = false
+        forgetLive()
         logState.add("Host Service Stopped.")
-        saveServiceState(hostRunning = false)
     }
 
     private fun handleConnectClient() {
@@ -830,7 +265,8 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
         }
         if (checkHardwareStatus()) {
             if (!isIgnoringBatteryOptimizations()) {
-                requestIgnoreBatteryOptimizations()
+                vpnProblem.value = VpnProblem.BATTERY_LIMITED
+                logState.add("VPN not started: battery saving is on for this app.")
                 return
             }
             if (getPrivateDnsMode() == "hostname") {
@@ -843,13 +279,12 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
     }
 
     private fun handleStopClient() {
-        val intent = Intent(this, MyVpnServiceTun2Socks::class.java).apply { action = MyVpnServiceTun2Socks.ACTION_STOP }
-        startService(intent)
+        stopVpn(this)
         isClientRunning.value = false
+        isVpnReady.value = false
+        vpnStartedAt = null
+        forgetLive()
         logState.add("VPN Client Stopped.")
-
-        // FIX: Use vpnRunning = false
-        saveServiceState(vpnRunning = false)
     }
 
     private fun startVpnService(ip: String, port: Int) {
@@ -863,28 +298,38 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
             startService(intent)
         }
         isClientRunning.value = true
+        isVpnReady.value = false
+        vpnStartedAt = SystemClock.elapsedRealtime()
+        vpnProblem.value = null
+        forgetLive()
         logState.add("VPN Client Starting...")
-
-        // FIX: Use vpnRunning instead of hostRunning
-        saveServiceState(vpnRunning = true)
+        saveServiceState(this, vpnRunning = true)
+        saveVpnWanted(this, true)
     }
 
     override fun onConnectionInfoAvailable(info: WifiP2pInfo?) {
-        if (info != null && info.groupFormed && info.isGroupOwner) {
+        if (info != null && info.groupFormed && info.isGroupOwner && isServiceRunning(HostService::class.java)) {
             isHostRunning.value = true
+            info.groupOwnerAddress?.hostAddress?.let { address ->
+                groupOwnerIp = address
+                hostInfoState.value = hostInfoState.value?.copy(ip = address)
+            }
         }
     }
 
     fun updateGroupInfo(group: WifiP2pGroup?) {
-        if (group != null && group.isGroupOwner) {
+        // The Wi-Fi stays up when Android closes the service or the app is updated. Without the service
+        // nothing is shared, so that must not look like sharing.
+        val sharing = isServiceRunning(HostService::class.java)
+        if (group != null && group.isGroupOwner && sharing) {
             hostInfoState.value = HostInfo(
                 ssid = group.networkName ?: "Unknown",
                 pass = group.passphrase ?: "N/A",
-                ip = "192.168.49.1",
+                ip = groupOwnerIp,
                 port = "8080"
             )
             isHostRunning.value = true
-        } else if (!isServiceRunning(HostService::class.java)) {
+        } else if (!sharing) {
             hostInfoState.value = null
             isHostRunning.value = false
         }
@@ -915,13 +360,6 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
         } else true
     }
 
-    private fun requestIgnoreBatteryOptimizations() {
-        val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-            data = Uri.parse("package:$packageName")
-        }
-        startActivity(intent)
-    }
-
     private fun prepareVpn(ip: String, port: Int) {
         val intent = VpnService.prepare(this)
         if (intent != null) {
@@ -933,14 +371,46 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 102 && resultCode == RESULT_OK) {
+        if (requestCode != 102) return
+        if (resultCode == RESULT_OK) {
             startVpnService(clientIp.value, clientPort.value.toIntOrNull() ?: 8080)
+        } else {
+            showVpnRefusal()
         }
     }
 
-    private val logReceiver = object : BroadcastReceiver() {
+    // Android closes its VPN question without showing it when another VPN is always-on or when VPNs
+    // are restricted. The result is the same as when the user taps Cancel.
+    private fun showVpnRefusal() {
+        val userManager = getSystemService(Context.USER_SERVICE) as UserManager
+        val restricted = userManager.hasUserRestriction(UserManager.DISALLOW_CONFIG_VPN)
+        vpnProblem.value = if (restricted) VpnProblem.RESTRICTED else VpnProblem.NOT_ALLOWED
+        logState.add(if (restricted) "VPN not started: this phone does not allow new VPNs." else "VPN not started: Android did not allow it.")
+    }
+
+    private fun openSettings(action: String) {
+        val intent = Intent(action)
+        // As its own task: otherwise the app's icon would lead back to the Wi-Fi page.
+        if (action == Settings.ACTION_WIFI_SETTINGS) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // This page opens for one app, so it has to be told which.
+        if (action == Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS) intent.data = Uri.parse("package:$packageName")
+        try {
+            startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            startActivity(Intent(Settings.ACTION_SETTINGS))
+        }
+    }
+
+    private val vpnStatusReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            intent?.getStringExtra("message")?.let { logState.add(it) }
+            intent?.getStringExtra(MyVpnServiceTun2Socks.EXTRA_LOG)?.let { logState.add(it) }
+            val problem = intent?.getStringExtra(MyVpnServiceTun2Socks.EXTRA_PROBLEM)?.let(VpnProblem::valueOf)
+            vpnStartedAt = null
+            vpnProblem.value = problem
+            isClientRunning.value = problem == null
+            isVpnReady.value = problem == null
+            saveVpnWanted(this@MainActivity, problem == null)
+            if (problem == null) lookForUpdate()
         }
     }
 
@@ -948,16 +418,92 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
         super.onResume()
         receiver = WiFiDirectBroadcastReceiver(manager, channel, this)
         registerReceiver(receiver, intentFilter)
-        ContextCompat.registerReceiver(this, logReceiver, IntentFilter("VPN_LOG"), ContextCompat.RECEIVER_NOT_EXPORTED)
 
         // SYNC STATES ON RESUME
         syncServiceStates()
+        ownWifiBand.value = wifiBand(ownWifiFrequency(this))
+        autostartOff.value = isAutostartOff(this)
+        onHostWifi.value = isOnHostWifi(this)
+        // Someone who already shares or connects does not need the first-time guide.
+        if (coachPath.value == CoachPath.ASK && (isHostRunning.value || isClientRunning.value || isVpnWanted(this))) closeCoach()
+        if (!isClientRunning.value && isVpnWanted(this)) {
+            vpnProblem.value = VpnProblem.STOPPED
+            selectedTab.intValue = 1 // The message is on the client screen.
+            saveVpnWanted(this, false)
+        }
+        if (vpnProblem.value == VpnProblem.BATTERY_LIMITED && isIgnoringBatteryOptimizations()) vpnProblem.value = null
+
+        ContextCompat.registerReceiver(this, liveReceiver, IntentFilter(LiveReport.ANSWER), ContextCompat.RECEIVER_NOT_EXPORTED)
+        answeredAt = SystemClock.elapsedRealtime()
+        liveHandler.post(askForLive)
+        showUpdate()
+        lookForUpdate()
+    }
+
+    private val askForLive = object : Runnable {
+        override fun run() {
+            liveHandler.postDelayed(this, 1_000)
+            val sharing = isHostRunning.value && hostInfoState.value != null
+            if (!sharing && !isClientRunning.value) {
+                answeredAt = SystemClock.elapsedRealtime()
+                return
+            }
+            sendBroadcast(Intent(if (sharing) LiveReport.SHARING else LiveReport.VPN).setPackage(packageName))
+            if (SystemClock.elapsedRealtime() - answeredAt < if (live.value == null) 2_500 else 4_000) return
+            // It does not answer: it was stopped in its notification, or Android closed it.
+            answeredAt = SystemClock.elapsedRealtime()
+            forgetLive()
+            syncServiceStates()
+            isVpnReady.value = false // If the VPN runs, it is still looking for the other phone.
+            onHostWifi.value = isOnHostWifi(this@MainActivity)
+            if (!isHostRunning.value) hostInfoState.value = null
+        }
+    }
+
+    private val liveReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent) {
+            // A late answer from a service that was stopped.
+            if (!(if (intent.getStringExtra("question") == LiveReport.SHARING) isHostRunning.value else isClientRunning.value)) return
+            answeredAt = SystemClock.elapsedRealtime()
+            isVpnReady.value = isClientRunning.value
+            if (isVpnReady.value) onHostWifi.value = isOnHostWifi(this@MainActivity) // Android can move to another Wi-Fi.
+            val now = intent.getLongExtra("now", 0)
+            val (down, up) = speed.take(now, intent.getLongExtra("down", -1), intent.getLongExtra("up", -1))
+            val at = intent.getLongArrayExtra("at") ?: LongArray(0)
+            val ms = intent.getIntArrayExtra("ms") ?: IntArray(0)
+            live.value = Live(
+                now, (now - intent.getLongExtra("started", now)) / 1000, down, up, List(minOf(at.size, ms.size)) { Delay(at[it], ms[it]) },
+                used = intent.getLongExtra("down", -1).takeIf { it >= 0 }?.plus(intent.getLongExtra("up", 0)),
+                month = intent.getLongExtra("month", -1).takeIf { it >= 0 },
+                joined = (intent.getLongArrayExtra("bytes") ?: LongArray(0)).mapIndexed { i, bytes ->
+                    Joined(intent.getStringArrayExtra("names")?.getOrNull(i), intent.getStringArrayExtra("ips")?.getOrNull(i), bytes)
+                }
+            )
+        }
+    }
+
+    private fun forgetLive() {
+        live.value = null
+        speed.clear()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt("tab", selectedTab.intValue)
+        outState.putString("page", page.value.name)
     }
 
     override fun onPause() {
         super.onPause()
         try { unregisterReceiver(receiver) } catch (e: Exception) {}
-        try { unregisterReceiver(logReceiver) } catch (e: Exception) {}
+        liveHandler.removeCallbacks(askForLive)
+        unregisterReceiver(liveReceiver)
+        speed.clear() // The next speed is not the average over the time away.
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(vpnStatusReceiver)
+        super.onDestroy()
     }
 
     private fun getPrivateDnsMode(): String {
@@ -978,7 +524,8 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
         val manager = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
         @Suppress("DEPRECATION")
         for (service in manager.getRunningServices(Integer.MAX_VALUE)) {
-            if (serviceClass.name == service.service.className) {
+            // A service whose process was killed can stay listed, without a process.
+            if (serviceClass.name == service.service.className && service.pid != 0) {
                 return true
             }
         }
@@ -986,7 +533,11 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
     }
 
     private fun syncServiceStates() {
-        isClientRunning.value = isServiceRunning(MyVpnServiceTun2Socks::class.java)
+        // Coming back from Android's VPN question, the service was only just asked to start and is not
+        // listed yet. Its own answer follows within seconds.
+        val starting = vpnStartedAt?.let { SystemClock.elapsedRealtime() - it < VPN_START_TIMEOUT_MS } == true
+        isClientRunning.value = starting || isServiceRunning(MyVpnServiceTun2Socks::class.java)
+        if (!starting) isVpnReady.value = isClientRunning.value
         isHostRunning.value = isServiceRunning(HostService::class.java)
 
         val fineLocation = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
@@ -1011,15 +562,6 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
             } catch (e: SecurityException) {
                 logState.add("Sync error: Permission denied")
             }
-        }
-    }
-
-    private fun saveServiceState(hostRunning: Boolean? = null, vpnRunning: Boolean? = null) {
-        val prefs = getSharedPreferences("bypass_vpn_prefs", Context.MODE_PRIVATE)
-        prefs.edit().apply {
-            hostRunning?.let { putBoolean("host_was_running", it) }
-            vpnRunning?.let { putBoolean("vpn_was_running", it) }
-            apply()
         }
     }
 }

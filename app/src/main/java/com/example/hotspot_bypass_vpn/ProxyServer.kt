@@ -35,7 +35,8 @@ internal fun interface ProxyLogger {
 private object AndroidProxyLogger : ProxyLogger {
     override fun log(level: ProxyLogLevel, message: String, error: Throwable?) {
         when (level) {
-            ProxyLogLevel.DEBUG -> Log.d("ProxyServer", message)
+            // Off unless a developer runs: adb shell setprop log.tag.ProxyServer DEBUG
+            ProxyLogLevel.DEBUG -> if (Log.isLoggable("ProxyServer", Log.DEBUG)) Log.d("ProxyServer", message)
             ProxyLogLevel.WARN -> Log.w("ProxyServer", message, error)
             ProxyLogLevel.ERROR -> Log.e("ProxyServer", message, error)
         }
@@ -44,17 +45,20 @@ private object AndroidProxyLogger : ProxyLogger {
 
 class ProxyServer internal constructor(
     private val config: Config,
-    private val logger: ProxyLogger
+    private val logger: ProxyLogger,
+    private val traffic: Traffic = Traffic(),
+    private val wayOut: WayOut = UsualWay
 ) {
-    constructor() : this(Config(), AndroidProxyLogger)
+    internal constructor(traffic: Traffic, wayOut: WayOut) : this(Config(), AndroidProxyLogger, traffic, wayOut)
 
     internal constructor(config: Config) : this(config, ProxyLogger { _, _, _ -> })
 
     internal data class Config(
         val port: Int = 8080,
         val coreThreads: Int = 16,
-        val maxThreads: Int = 256,
-        val maxConnectionsPerClient: Int = 128,
+        val maxThreads: Int = 512,
+        // A client uses one for every TCP connection, DNS lookup and UDP flow of all its apps together.
+        val maxConnectionsPerClient: Int = 256,
         val workerKeepAliveMs: Long = 60_000L,
         val connectTimeoutMs: Int = 15_000,
         val handshakeTimeoutMs: Int = 15_000,
@@ -62,7 +66,11 @@ class ProxyServer internal constructor(
         val tcpIdleTimeoutMs: Long = 600_000L,
         val udpTargetTimeoutMs: Int = 30_000,
         val udpIdleTimeoutMs: Long = 300_000L,
-        val udpCleanupIntervalMs: Long = 120_000L
+        val udpCleanupIntervalMs: Long = 120_000L,
+        // Each has a socket and a thread. Without a limit, one device could use up the phone's memory.
+        val maxUdpTargets: Int = 1024,
+        val maxUdpTargetsPerClient: Int = 512,
+        val accessPolicy: ProxyAccessPolicy = WifiDirectAccessPolicy()
     ) {
         init {
             require(port in 0..65535)
@@ -77,6 +85,7 @@ class ProxyServer internal constructor(
             require(udpTargetTimeoutMs > 0)
             require(udpIdleTimeoutMs > 0)
             require(udpCleanupIntervalMs > 0)
+            require(maxUdpTargetsPerClient in 1..maxUdpTargets)
         }
     }
 
@@ -90,6 +99,9 @@ class ProxyServer internal constructor(
         val executorActiveThreads: Int,
         val executorPoolSize: Int
     )
+
+    /** Every device that has used the proxy, by its address. */
+    internal val clients = ConcurrentHashMap<String, ProxyClient>()
 
     private val running = AtomicBoolean(false)
     private val startLatch = CountDownLatch(1)
@@ -106,6 +118,7 @@ class ProxyServer internal constructor(
     private val activeTargetSockets = ConcurrentHashMap.newKeySet<Socket>()
     private val activeTcpSessions = ConcurrentHashMap.newKeySet<TcpSession>()
     private val udpAssociations = ConcurrentHashMap<Long, UdpAssociation>()
+    private val udpTargets = AtomicInteger(0)
 
     @Volatile private var serverSocket: ServerSocket? = null
     @Volatile private var clientPool: ThreadPoolExecutor? = null
@@ -152,13 +165,20 @@ class ProxyServer internal constructor(
         tryClose(serverSocket)
         cleanupThread?.interrupt()
 
-        activeTcpSessions.toList().forEach { it.close() }
-        udpAssociations.values.toList().forEach { it.close() }
-        activeClientSockets.toList().forEach { tryClose(it) }
-        activeTargetSockets.toList().forEach { tryClose(it) }
+        // Loop over these directly. Clients leave while we stop, and toList() throws when the last entry
+        // disappears between its size check and its read.
+        for (session in activeTcpSessions) session.close()
+        for (association in udpAssociations.values) association.close()
+        for (socket in activeClientSockets) tryClose(socket)
+        for (socket in activeTargetSockets) tryClose(socket)
 
         clientPool?.shutdownNow()
         logMetrics("Server stop requested")
+    }
+
+    /** After a change of the way out: UDP goes on over a new socket. A TCP connection stays where it is. */
+    internal fun useNewWayOut() {
+        for (association in udpAssociations.values) association.closeTargets()
     }
 
     internal fun awaitStarted(timeoutMs: Long = 5_000L): Boolean =
@@ -252,6 +272,10 @@ class ProxyServer internal constructor(
 
     private fun dispatchClient(executor: ThreadPoolExecutor, client: Socket) {
         val clientIp = client.inetAddress.hostAddress ?: "unknown"
+        if (!config.accessPolicy.isClientAllowed(client.localAddress, client.inetAddress)) {
+            rejectClient(client, clientIp, "not in the Wi-Fi Direct group")
+            return
+        }
         if (!reserveConnection(clientIp)) {
             rejectClient(client, clientIp, "connection limit reached")
             return
@@ -315,6 +339,14 @@ class ProxyServer internal constructor(
             val input = client.getInputStream()
             val output = client.getOutputStream()
             val greeting = Socks5Parser.readGreeting(input)
+            val known = clients.getOrPut(clientIp) { ProxyClient(traffic) }
+            known.seen = System.nanoTime()
+            if (greeting.tellsName) {
+                output.write(Socks5Parser.buildMethodSelection(Socks5Parser.METHOD_NAME))
+                cutName(Socks5Parser.readName(input)).ifEmpty { null }?.let { known.name = it }
+                output.write(0)
+                return
+            }
             if (!greeting.supportsNoAuthentication) {
                 output.write(Socks5Parser.buildMethodSelection(Socks5Parser.METHOD_NOT_ACCEPTABLE))
                 output.flush()
@@ -338,10 +370,10 @@ class ProxyServer internal constructor(
                         sendReply(output, Socks5Parser.REPLY_CONNECTION_REFUSED)
                         return
                     }
-                    handleTcpConnect(client, input, output, request, clientId)
+                    handleTcpConnect(client, input, output, request, clientId, known.traffic)
                 }
                 Socks5Parser.COMMAND_UDP_ASSOCIATE ->
-                    handleUdpAssociate(client, input, output, clientIp, clientId)
+                    handleUdpAssociate(client, input, output, clientIp, clientId, known)
                 else -> {
                     sendReply(output, Socks5Parser.REPLY_COMMAND_NOT_SUPPORTED)
                     log(ProxyLogLevel.WARN, "[$clientId] Unsupported command: ${request.command}")
@@ -368,9 +400,10 @@ class ProxyServer internal constructor(
         input: InputStream,
         output: OutputStream,
         request: Socks5Parser.Request,
-        clientId: String
+        clientId: String,
+        traffic: Traffic
     ) {
-        val target = Socket().apply {
+        val target = wayOut.tcp().apply {
             tcpNoDelay = true
             keepAlive = true
             soTimeout = config.socketPollIntervalMs
@@ -381,21 +414,26 @@ class ProxyServer internal constructor(
         activeTargetSockets.add(target)
         try {
             if (!running.get()) throw SocketException("Proxy server is stopping")
-            target.connect(InetSocketAddress(request.targetHost, request.targetPort), config.connectTimeoutMs)
-            session = TcpSession(clientId, client, target)
+            // Look the name up once and connect to the address that was checked. A second lookup
+            // could return a different address and get around the check.
+            val address = wayOut.find(request.targetHost)
+            if (!config.accessPolicy.isTargetAllowed(address)) {
+                sendReply(output, Socks5Parser.REPLY_NOT_ALLOWED)
+                log(ProxyLogLevel.WARN, "[$clientId] Refused a TCP connection to a local address")
+                return
+            }
+            target.connect(InetSocketAddress(address, request.targetPort), config.connectTimeoutMs)
+            session = TcpSession(clientId, client, target, traffic)
             activeTcpSessions.add(session)
 
             sendReply(output, Socks5Parser.REPLY_SUCCEEDED)
-            log(ProxyLogLevel.DEBUG, "[$clientId] TCP connected to ${request.targetHost}:${request.targetPort}")
+            log(ProxyLogLevel.DEBUG, "[$clientId] TCP connected")
             session.run(input, output)
         } catch (error: Exception) {
             if (session == null) sendReply(output, Socks5Parser.REPLY_CONNECTION_REFUSED)
+            // Only the type of the error: its message and stack trace name the site.
             if (running.get()) {
-                log(
-                    ProxyLogLevel.ERROR,
-                    "[$clientId] TCP connection to ${request.targetHost}:${request.targetPort} failed",
-                    error
-                )
+                log(ProxyLogLevel.WARN, "[$clientId] TCP connection failed: ${error.javaClass.simpleName}")
             }
         } finally {
             session?.close() ?: tryClose(target)
@@ -408,13 +446,15 @@ class ProxyServer internal constructor(
         input: InputStream,
         output: OutputStream,
         clientIp: String,
-        clientId: String
+        clientId: String,
+        known: ProxyClient
     ) {
         var association: UdpAssociation? = null
         try {
-            val relaySocket = DatagramSocket(0)
+            // Listen only on the address this client used, not on the phone's other networks.
+            val relaySocket = DatagramSocket(0, client.localAddress)
             val associationId = udpAssociationSequence.incrementAndGet()
-            association = UdpAssociation(associationId, clientId, relaySocket, clientIp)
+            association = UdpAssociation(associationId, clientId, relaySocket, clientIp, known)
             udpAssociations[associationId] = association
 
             sendReply(output, Socks5Parser.REPLY_SUCCEEDED, relaySocket.localPort)
@@ -443,7 +483,8 @@ class ProxyServer internal constructor(
     private inner class TcpSession(
         private val clientId: String,
         private val client: Socket,
-        private val target: Socket
+        private val target: Socket,
+        private val traffic: Traffic
     ) {
         private val closed = AtomicBoolean(false)
         private val lastActivity = AtomicLong(System.currentTimeMillis())
@@ -454,7 +495,7 @@ class ProxyServer internal constructor(
                 isDaemon = true
             ) {
                 try {
-                    pipe(target.getInputStream(), clientOutput, "target->client")
+                    pipe(target.getInputStream(), clientOutput, "target->client", down = true)
                 } catch (error: Exception) {
                     if (!closed.get()) {
                         log(ProxyLogLevel.DEBUG, "[$clientId] target->client setup failed: ${error.message}")
@@ -469,7 +510,7 @@ class ProxyServer internal constructor(
             }
 
             try {
-                pipe(clientInput, target.getOutputStream(), "client->target")
+                pipe(clientInput, target.getOutputStream(), "client->target", down = false)
                 try {
                     target.shutdownOutput()
                 } catch (_: Exception) {
@@ -485,7 +526,7 @@ class ProxyServer internal constructor(
             }
         }
 
-        private fun pipe(input: InputStream, output: OutputStream, direction: String) {
+        private fun pipe(input: InputStream, output: OutputStream, direction: String, down: Boolean) {
             val buffer = ByteArray(64 * 1024)
             var totalBytes = 0L
             while (!closed.get()) {
@@ -511,6 +552,7 @@ class ProxyServer internal constructor(
                     return
                 }
                 totalBytes += count
+                traffic.add(down, count)
                 lastActivity.set(System.currentTimeMillis())
             }
             if (totalBytes > 0) log(ProxyLogLevel.DEBUG, "[$clientId] $direction transferred ${totalBytes / 1024}KB")
@@ -537,11 +579,16 @@ class ProxyServer internal constructor(
         private val associationId: Long,
         private val clientId: String,
         private val relaySocket: DatagramSocket,
-        private val clientIp: String
+        private val clientIp: String,
+        private val known: ProxyClient
     ) {
+        private val traffic = known.traffic
         private val open = AtomicBoolean(true)
         private val clientEndpoint = AtomicReference<InetSocketAddress?>(null)
         private val targetSockets = ConcurrentHashMap<String, DatagramSocket>()
+        private val guard = PacketGuard { data, offset, length ->
+            clientEndpoint.get()?.let { relaySocket.send(DatagramPacket(data, offset, length, it.address, it.port)) }
+        }
         @Volatile var lastActivity = System.currentTimeMillis()
             private set
 
@@ -561,12 +608,14 @@ class ProxyServer internal constructor(
                         packet.setData(buffer, 0, buffer.size)
                         relaySocket.receive(packet)
                         if (!acceptClientEndpoint(packet)) continue
+                        if (!guard.receive(packet.data, packet.length)) continue
 
                         try {
                             relayPacket(packet)
                         } catch (error: Exception) {
                             if (open.get() && running.get()) {
-                                log(ProxyLogLevel.WARN, "[$clientId] Dropped UDP packet: ${error.message}")
+                                // Only the type of the error: its message can name the site.
+                                log(ProxyLogLevel.WARN, "[$clientId] Dropped UDP packet: ${error.javaClass.simpleName}")
                             }
                         }
                     }
@@ -586,8 +635,20 @@ class ProxyServer internal constructor(
                 throw IOException("malformed SOCKS5 UDP header")
             }
 
-            val targetAddress = InetAddress.getByName(target.targetHost)
+            val targetAddress = wayOut.find(target.targetHost)
             val key = "${targetAddress.hostAddress}:${target.targetPort}"
+            // An open target socket means this address was already checked, so the check does not
+            // run for every datagram.
+            if (!targetSockets.containsKey(key)) {
+                if (!config.accessPolicy.isTargetAllowed(targetAddress)) {
+                    log(ProxyLogLevel.DEBUG, "[$clientId] Refused a UDP packet to a local address")
+                    return
+                }
+                if (udpTargets.get() >= config.maxUdpTargets || known.udpTargets.get() >= config.maxUdpTargetsPerClient) {
+                    log(ProxyLogLevel.DEBUG, "[$clientId] Dropped a UDP packet: too many targets")
+                    return
+                }
+            }
             // Send the payload straight out of the receive buffer instead of copying it per datagram.
             val payload = DatagramPacket(
                 packet.data,
@@ -597,6 +658,7 @@ class ProxyServer internal constructor(
                 target.targetPort
             )
             sendToTarget(key, payload)
+            traffic.add(down = false, payload.length)
             lastActivity = System.currentTimeMillis()
         }
 
@@ -633,7 +695,7 @@ class ProxyServer internal constructor(
         }
 
         private fun createTargetSocket(key: String): DatagramSocket {
-            val created = DatagramSocket().apply {
+            val created = wayOut.udp().apply {
                 soTimeout = config.udpTargetTimeoutMs
                 receiveBufferSize = 128 * 1024
                 sendBufferSize = 128 * 1024
@@ -643,6 +705,8 @@ class ProxyServer internal constructor(
                 created.close()
                 return existing
             }
+            udpTargets.incrementAndGet()
+            known.udpTargets.incrementAndGet()
             startResponseListener(key, created)
             return created
         }
@@ -657,34 +721,41 @@ class ProxyServer internal constructor(
                     while (running.get() && open.get()) {
                         packet.setData(buffer, MAX_UDP_HEADER_SIZE, MAX_UDP_PAYLOAD_SIZE)
                         socket.receive(packet)
-                        val endpoint = clientEndpoint.get() ?: continue
                         val header = Socks5Parser.buildUdpHeader(packet.address, packet.port)
                         val headerStart = MAX_UDP_HEADER_SIZE - header.size
                         System.arraycopy(header, 0, buffer, headerStart, header.size)
-                        relaySocket.send(
-                            DatagramPacket(buffer, headerStart, header.size + packet.length, endpoint.address, endpoint.port)
-                        )
+                        guard.send(buffer, headerStart, header.size + packet.length)
+                        traffic.add(down = true, packet.length)
                         lastActivity = System.currentTimeMillis()
                     }
                 } catch (_: SocketTimeoutException) {
                     // Remove idle target sockets; the association remains available for future datagrams.
                 } catch (error: Exception) {
                     if (open.get() && running.get()) {
-                        log(ProxyLogLevel.DEBUG, "[$clientId] UDP target $key closed: ${error.message}")
+                        log(ProxyLogLevel.DEBUG, "[$clientId] UDP target closed: ${error.javaClass.simpleName}")
                     }
                 } finally {
                     targetSockets.remove(key, socket)
                     socket.close()
+                    udpTargets.decrementAndGet()
+                    known.udpTargets.decrementAndGet()
                 }
             }
         }
 
         fun close() {
             if (!open.compareAndSet(true, false)) return
+            guard.close()
             udpAssociations.remove(associationId, this)
-            targetSockets.values.toList().forEach { it.close() }
-            targetSockets.clear()
+            closeTargets()
             relaySocket.close()
+        }
+
+        fun closeTargets() {
+            for ((key, socket) in targetSockets) {
+                targetSockets.remove(key, socket)
+                socket.close()
+            }
         }
     }
 
@@ -696,7 +767,7 @@ class ProxyServer internal constructor(
                 if (!running.get()) return
             }
             val now = System.currentTimeMillis()
-            udpAssociations.values.toList().forEach { association ->
+            for (association in udpAssociations.values) {
                 if (now - association.lastActivity >= config.udpIdleTimeoutMs) {
                     log(ProxyLogLevel.DEBUG, "Closing idle UDP association")
                     association.close()

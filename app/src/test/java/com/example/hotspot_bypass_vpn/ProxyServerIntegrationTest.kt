@@ -125,6 +125,33 @@ class ProxyServerIntegrationTest {
     }
 
     @Test
+    fun oneDeviceCannotOpenUdpTargetsWithoutLimit() {
+        val targets = List(3) { UdpEchoServer().also { resources.add(it) } }
+        val proxy = startProxy(coreThreads = 1, maxThreads = 4, perClient = 4, udpTargets = 2)
+        val control = openUdpAssociation(proxy.localPort()).also { resources.add(it) }
+        val socket = DatagramSocket().apply { soTimeout = 2_000 }.also { resources.add(it) }
+        assertUdpEcho(socket, control.relayPort, targets[0].port, "first")
+        assertUdpEcho(socket, control.relayPort, targets[1].port, "second")
+
+        socket.soTimeout = 300
+        val request = Socks5Parser.buildUdpHeader(InetAddress.getByName("127.0.0.1"), targets[2].port) + 1
+        socket.send(DatagramPacket(request, request.size, InetAddress.getByName("127.0.0.1"), control.relayPort))
+        try {
+            socket.receive(DatagramPacket(ByteArray(100), 100))
+            throw AssertionError("A third target was opened")
+        } catch (_: SocketTimeoutException) {
+        }
+
+        socket.soTimeout = 2_000
+        assertUdpEcho(socket, control.relayPort, targets[0].port, "the open ones still work")
+        control.close() // gives its targets back
+        assertTrue(awaitCondition { proxy.clients.values.sumOf { it.udpTargets.get() } == 0 })
+        val next = openUdpAssociation(proxy.localPort()).also { resources.add(it) }
+        val other = DatagramSocket().apply { soTimeout = 2_000 }.also { resources.add(it) }
+        assertUdpEcho(other, next.relayPort, targets[2].port, "there is room again")
+    }
+
+    @Test
     fun shutdownClosesActiveTcpAndUdpConnections() {
         val echo = TcpEchoServer().also { resources.add(it) }
         val udpEcho = UdpEchoServer().also { resources.add(it) }
@@ -144,7 +171,106 @@ class ProxyServerIntegrationTest {
         assertTrue(proxy.metrics().activeByClient.isEmpty())
     }
 
-    private fun startProxy(coreThreads: Int, maxThreads: Int, perClient: Int): ProxyServer {
+    @Test
+    fun oneBusyPhoneCanHoldManyConnections() {
+        val echo = TcpEchoServer().also { resources.add(it) }
+        val limits = ProxyServer.Config()
+        val proxy = startProxy(limits.coreThreads, limits.maxThreads, limits.maxConnectionsPerClient)
+
+        val tunnels = List(240) { openTcpTunnel(proxy.localPort(), echo.port).also { resources.add(it) } }
+
+        tunnels.forEachIndexed { index, tunnel -> assertEcho(tunnel, "tunnel-$index") }
+        assertEquals(0, proxy.metrics().rejectedConnections)
+    }
+
+    @Test
+    fun stopSucceedsWhileTheLastClientIsLeaving() {
+        val echo = TcpEchoServer().also { resources.add(it) }
+        // The bad moment is very short, so stop a little later each round to land on it.
+        repeat(1_000) { round ->
+            val proxy = startProxy(coreThreads = 1, maxThreads = 2, perClient = 2)
+            openTcpTunnel(proxy.localPort(), echo.port).close()
+            val stopAt = System.nanoTime() + (round % 200) * 2_000L
+            while (System.nanoTime() < stopAt) Thread.onSpinWait()
+            proxy.stop()
+        }
+    }
+
+    @Test
+    fun clientFromAnotherNetworkIsDisconnected() {
+        // The default policy: this test client connects over loopback, not Wi-Fi Direct.
+        val proxy = startProxy(coreThreads = 1, maxThreads = 4, perClient = 4, policy = WifiDirectAccessPolicy())
+
+        val outsider = connectToProxy(proxy.localPort()).also { resources.add(it) }
+        outsider.soTimeout = 2_000
+        assertSocketClosed(outsider)
+        assertTrue(awaitCondition { proxy.metrics().rejectedConnections == 1 })
+        assertEquals(0, proxy.metrics().activeConnections)
+    }
+
+    @Test
+    fun localTargetsAreRefusedAndNeverLogged() {
+        val echo = TcpEchoServer().also { resources.add(it) }
+        val udpEcho = UdpEchoServer().also { resources.add(it) }
+        val logs = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val proxy = startProxy(
+            coreThreads = 1, maxThreads = 4, perClient = 4, policy = AnyClientPolicy,
+            logger = { _, message, error -> logs.add("$message ${error ?: ""}") }
+        )
+
+        listOf("127.0.0.1", "localhost").forEach { host ->
+            assertEquals(host, Socks5Parser.REPLY_NOT_ALLOWED, connectReply(proxy.localPort(), host, echo.port))
+        }
+        assertEquals(
+            Socks5Parser.REPLY_CONNECTION_REFUSED,
+            connectReply(proxy.localPort(), "secret-site.invalid", 443)
+        )
+
+        val control = openUdpAssociation(proxy.localPort()).also { resources.add(it) }
+        val udp = DatagramSocket().apply { soTimeout = 300 }.also { resources.add(it) }
+        val request = Socks5Parser.buildUdpHeader(InetAddress.getByName("127.0.0.1"), udpEcho.port) + 1
+        udp.send(DatagramPacket(request, request.size, InetAddress.getByName("127.0.0.1"), control.relayPort))
+        try {
+            udp.receive(DatagramPacket(ByteArray(64), 64))
+            throw AssertionError("The proxy relayed UDP to a local address")
+        } catch (_: SocketTimeoutException) {
+        }
+
+        assertTrue("Nothing was logged", awaitCondition { logs.any { "TCP connection failed" in it } })
+        logs.toList().forEach {
+            assertTrue("Log names a target: $it", "secret-site" !in it && "localhost" !in it && ":${echo.port}" !in it)
+        }
+    }
+
+    private fun connectReply(proxyPort: Int, host: String, port: Int): Int =
+        connectToProxy(proxyPort).use { socket ->
+            socket.soTimeout = 10_000
+            negotiate(socket)
+            val name = host.toByteArray()
+            socket.getOutputStream().write(byteArrayOf(5, 1, 0, 3, name.size.toByte()) + name + portBytes(port))
+            readExactly(socket.getInputStream(), 10)[1].toInt()
+        }
+
+    /** The echo servers and clients in these tests are all on loopback. */
+    private object AllowAllPolicy : ProxyAccessPolicy {
+        override fun isClientAllowed(local: InetAddress, remote: InetAddress) = true
+        override fun isTargetAllowed(target: InetAddress) = true
+    }
+
+    private object AnyClientPolicy : ProxyAccessPolicy {
+        private val real = WifiDirectAccessPolicy()
+        override fun isClientAllowed(local: InetAddress, remote: InetAddress) = true
+        override fun isTargetAllowed(target: InetAddress) = real.isTargetAllowed(target)
+    }
+
+    private fun startProxy(
+        coreThreads: Int,
+        maxThreads: Int,
+        perClient: Int,
+        udpTargets: Int = 16,
+        policy: ProxyAccessPolicy = AllowAllPolicy,
+        logger: ProxyLogger = ProxyLogger { _, _, _ -> }
+    ): ProxyServer {
         val proxy = ProxyServer(
             ProxyServer.Config(
                 port = 0,
@@ -158,8 +284,11 @@ class ProxyServerIntegrationTest {
                 tcpIdleTimeoutMs = 2_000,
                 udpTargetTimeoutMs = 500,
                 udpIdleTimeoutMs = 2_000,
-                udpCleanupIntervalMs = 100
-            )
+                udpCleanupIntervalMs = 100,
+                maxUdpTargetsPerClient = udpTargets,
+                accessPolicy = policy
+            ),
+            logger
         )
         servers.add(proxy)
         proxy.start()

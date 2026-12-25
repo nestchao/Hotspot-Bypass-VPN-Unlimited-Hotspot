@@ -46,7 +46,8 @@ cat <<NOTES
 | File | Platform | SHA256 |
 | :--- | :--- | :--- |
 | \`Hotspot-Bypass-VPN.apk\` | Android 7.0+ (host) | \`$(sha_of Hotspot-Bypass-VPN.apk)\` |
-| \`HotspotBypassVPNSetup.exe\` | Windows 10/11 (installer) | \`$(sha_of HotspotBypassVPNSetup.exe)\` |
+| \`Hotspot-Bypass-VPN-arm64.apk\` | Android 7.0+, smaller, for 64-bit ARM phones | \`$(sha_of Hotspot-Bypass-VPN-arm64.apk)\` |
+| \`HotspotBypassVPNSetup.exe\` | Windows 10/11, x64 and ARM64 (installer) | \`$(sha_of HotspotBypassVPNSetup.exe)\` |
 | \`Hotspot_Bypass_VPN_Windows.zip\` | Windows 10/11 x64 (portable) | \`$(sha_of Hotspot_Bypass_VPN_Windows.zip)\` |
 | \`Hotspot_Bypass_VPN_Windows_ARM64.zip\` | Windows 11 on ARM64 (portable) | \`$(sha_of Hotspot_Bypass_VPN_Windows_ARM64.zip)\` |
 | \`Hotspot_Bypass_VPN_Linux-x86_64.AppImage\` | Linux x86_64 (portable) | \`$(sha_of Hotspot_Bypass_VPN_Linux-x86_64.AppImage)\` |
@@ -54,7 +55,7 @@ cat <<NOTES
 | \`Hotspot_Bypass_VPN_Linux_amd64.deb\` | Debian/Ubuntu x86_64 | \`$(sha_of Hotspot_Bypass_VPN_Linux_amd64.deb)\` |
 | \`Hotspot_Bypass_VPN_Linux_arm64.deb\` | Debian/Ubuntu ARM64 | \`$(sha_of Hotspot_Bypass_VPN_Linux_arm64.deb)\` |
 
-The portable ZIP must be **fully extracted** before running. The Windows files are unsigned, so SmartScreen or Windows Defender may warn on first run; see the antivirus note in the v6.0.2 release notes (#11). Linux packages are unsigned too: make the AppImage executable before running (\`chmod +x\`). On Ubuntu 24.04 and newer, install \`libfuse2\` if the AppImage refuses to start, or run it with \`--appimage-extract-and-run\`.
+The portable ZIP must be **fully extracted** before running. The Windows files are unsigned, so SmartScreen or Windows Defender may warn on first run; see the antivirus note in the v6.0.2 release notes (#11). The AppImage needs \`libwebkit2gtk-4.1-0\`, which the .deb installs by itself. Linux packages are unsigned too: make the AppImage executable before running (\`chmod +x\`). On Ubuntu 24.04 and newer, install \`libfuse2\` if the AppImage refuses to start, or run it with \`--appimage-extract-and-run\`.
 
 **License:** MIT
 NOTES

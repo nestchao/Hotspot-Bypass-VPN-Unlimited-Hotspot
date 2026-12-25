@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Hotspot Bypass VPN
+Comment=Use your phone's internet on this computer
+Exec=hotspot-bypass
+Icon=hotspot-bypass
+Terminal=false
+Categories=Network;
+Keywords=vpn;proxy;hotspot;tethering;
+StartupNotify=true
