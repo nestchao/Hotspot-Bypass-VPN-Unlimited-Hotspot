@@ -3,8 +3,10 @@ package tunnel
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net/netip"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/xjasonlyu/tun2socks/v2/core/device"
@@ -35,10 +37,18 @@ type Tunnel struct {
 	// Warning is a part that did not work, but without which the VPN is still useful.
 	Warning string
 	luid    winipcfg.LUID
+	dns     io.Closer // keeps DNS in the VPN, or nil
 }
 
 // Broken tells whether something else took the adapter away.
 func (t *Tunnel) Broken() bool { _, err := t.luid.Interface(); return err != nil }
+
+func (t *Tunnel) Close() {
+	t.engine.Close()
+	if t.dns != nil {
+		t.dns.Close()
+	}
+}
 
 // Open needs administrator rights, and wintun.dll next to the program.
 func Open(phone *Phone, dns netip.Addr) (*Tunnel, error) {
@@ -73,6 +83,10 @@ func Open(phone *Phone, dns netip.Addr) (*Tunnel, error) {
 	// ends here instead of leaving over another connection.
 	if err := takeOver(luid, windows.AF_INET6); err != nil {
 		t.Warning = "IPv6 was not routed into the VPN. If this computer uses IPv6, that traffic may bypass the VPN."
+	}
+	if t.dns, err = onlyDNSThrough(uint64(luid)); err != nil {
+		t.dns = nil
+		t.Warning = strings.TrimSpace(t.Warning + " Windows may also ask the DNS servers of other connections, which then see the names of sites.")
 	}
 	flushDNS.Call() // Windows remembers names that it could not find before
 	return t, nil

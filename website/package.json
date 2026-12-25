@@ -8,7 +8,15 @@
     "preview": "astro preview"
   },
   "dependencies": {
-    "astro": "7.4.2",
+    "astro": "7.5.3",
     "qrcode": "1.5.4"
+  },
+  "overrides": {
+    "svgo": {
+      "css-select": "7.0.0",
+      "css-what": "8.1.0"
+    },
+    "domutils": "4.1.0",
+    "css-what": "8.1.0"
   }
 }
