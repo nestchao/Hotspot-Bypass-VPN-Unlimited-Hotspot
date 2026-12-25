@@ -170,6 +170,7 @@ const zh: Dict = {
     ] },
     build: { title: '从源码构建', android: 'Android App', windows: 'Windows 程序', linux: 'Linux 程序', exe: '需要 Go 和 Git Bash。用 <code>packaging/build-windows.sh</code> 可生成安装包和两个 ZIP，还需要 Inno Setup 6。', linuxNote: '需要 Go、<code>libgtk-3-dev</code> 和 <code>libwebkit2gtk-4.1-dev</code>。生成的 AppImage 和 .deb 在 <code>build/linux</code>。' },
     changelog: { title: '更新日志', entries: [
+      { v: '6.2.0', date: '2026 年 12 月', items: ['新增：全新手机 App，带实时面板、扫码加入的二维码和已连接设备名称', '新增：为 Windows 和 Linux 重新制作的电脑版程序', '新增：有新版本时，手机和电脑程序都会提醒', '修复：点击 START VPN 没有反应（#34）、游戏突发延迟，以及分享给游戏主机时断网', '安全：每部手机都有自己的 Wi-Fi 密码，更新后其他设备需要重新加入一次', '安全：IPv6 和 DNS 只走 VPN，手机只接受自己 Wi-Fi 上的设备'] },
       { v: '6.1.3', date: '2026 年 12 月', items: ['修复：Android App 重新使用与 v6.1.1 相同的签名密钥，可直接覆盖安装 v6.1.1 及更早版本（v6.1.2 用户需先卸载一次）', '改进：转发 UDP 流量时不再复制每个数据包，降低热点手机的内存占用', '修复：服务重启后唤醒锁可能未释放，导致热点手机无法休眠', '修复：Windows 和 Linux 客户端在每次自动重启隧道后健康检查不断累积', '安全：tun2socks 下载后会先与官方 v2.5.2 校验值比对再运行', '修复：经手机首次下载时，请求分成多个网络包到达会导致下载失败'] },
       { v: '6.1.1', date: '2026 年 12 月', items: ['修复：在土耳其语等非 UTF-8 系统语言下，Windows 启动报错 “argument of type NoneType is not iterable”', '改进：首次下载失败时给出更清晰的提示和手动下载清单', '文档：笔记本客户端已预填手机 IP 和端口', 'Android 和 Linux 版本未改动'] },
       { v: '6.1.0', date: '2026 年 12 月', items: ['新增：Linux 客户端 — 提供 x86_64 和 ARM64 的 AppImage 与 .deb', 'Linux：通过 tun2socks 让所有流量和 DNS 走手机', 'Linux：网络配置使用 polkit 授权的小型助手，主程序不以 root 运行', 'Windows 和 Android 版本未改动'] },

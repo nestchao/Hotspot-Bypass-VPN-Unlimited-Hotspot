@@ -21,7 +21,7 @@ Free and open source. No root, no account, no ads.
 [![Download for Windows](https://img.shields.io/badge/Download-Windows-1d56d8?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/HotspotBypassVPNSetup.exe)
 [![Download for Linux](https://img.shields.io/badge/Download-Linux-1d56d8?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot_Bypass_VPN_Linux-x86_64.AppImage)
 
-<a href="https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/"><img src="website/public/images/story.webp" alt="A phone starts sharing, then a second phone, a laptop and a game console come online" width="800"></a>
+https://github.com/user-attachments/assets/f05a300c-0927-4115-b465-559f34f79442
 
 **[▶ Play it yourself in 3D](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/)**
 
@@ -33,12 +33,12 @@ Free and open source. No root, no account, no ads.
 
 <table>
 <tr>
-<td width="50%"><a href="https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/#watch"><img src="website/public/howto/phone-en-moving.webp" alt="Connecting one phone to another in six steps"></a></td>
-<td width="50%"><a href="https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/#watch"><img src="website/public/howto/laptop-en-moving.webp" alt="Connecting a laptop to the phone in six steps"></a></td>
+<td width="50%"><video src="https://github.com/user-attachments/assets/74e54ae9-1903-40f6-b3cc-d05279b8506f" controls width="100%"></video></td>
+<td width="50%"><video src="https://github.com/user-attachments/assets/475aacbc-5611-4239-a679-d36783fa9ae6" controls width="100%"></video></td>
 </tr>
 <tr>
-<td align="center"><b>Phone to phone</b><br><a href="https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/#watch">▶ Play the video (38 s)</a></td>
-<td align="center"><b>Laptop to phone</b><br><a href="https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/#watch">▶ Play the video (37 s)</a></td>
+<td align="center"><b>Phone to phone</b> (38 s)</td>
+<td align="center"><b>Laptop to phone</b> (37 s)</td>
 </tr>
 </table>
 
@@ -98,6 +98,7 @@ Your phone opens a **Wi-Fi Direct** network and a local **SOCKS5 proxy** instead
 | Platform | File | Requirements |
 |---|---|---|
 | **Android** (host and client) | [Hotspot-Bypass-VPN.apk](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot-Bypass-VPN.apk) | Android 7.0+, Wi-Fi Direct |
+| **Android**, smaller | [Hotspot-Bypass-VPN-arm64.apk](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot-Bypass-VPN-arm64.apk) | The same app for 64-bit ARM phones, which most are |
 | **Windows** installer | [HotspotBypassVPNSetup.exe](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/HotspotBypassVPNSetup.exe) | Windows 10/11 64-bit, admin rights |
 | **Windows** portable | [Hotspot_Bypass_VPN_Windows.zip](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot_Bypass_VPN_Windows.zip) | Extract fully before running |
 | **Windows ARM64** portable | [Hotspot_Bypass_VPN_Windows_ARM64.zip](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot_Bypass_VPN_Windows_ARM64.zip) | Windows 11 on ARM (Snapdragon X etc.). Extract fully before running |

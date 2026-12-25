@@ -13,19 +13,19 @@ const sock = new WebSocket(tab.webSocketDebuggerUrl); await new Promise((r) => {
 sock.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id) { wait.get(d.id)(d); wait.delete(d.id); } };
 const cdp = (method, params = {}) => new Promise((ok, no) => { wait.set(++id, (d) => (d.error ? no(new Error(d.error.message)) : ok(d.result))); sock.send(JSON.stringify({ id, method, params })); });
 const run = async (expression) => { const r = await cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description); return r.result.value; };
-const size = (width, height) => cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+const size = (width, height, sharp = 1) => cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: sharp, mobile: false });
 const shot = async (format) => Buffer.from((await cdp('Page.captureScreenshot', format === 'png' ? { format } : { format, quality: 95 })).data, 'base64');
 const ffmpeg = (...args) => { const p = spawn('ffmpeg', ['-y', '-loglevel', 'error', ...args], { stdio: ['pipe', 'inherit', 'inherit'] }); return [p.stdin, new Promise((ok, no) => p.on('exit', (c) => (c ? no(new Error('ffmpeg ' + c)) : ok())))]; };
 const film = path.join(out, 'story.mp4');
 try {
-  await cdp('Page.enable'); await size(1280, 720);
+  await cdp('Page.enable'); await size(1280, 720, 1.25); // 1600 x 900
   await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
   await cdp('Page.navigate', { url }); await new Promise((r) => setTimeout(r, 3000));
   // Only the story, over the whole picture, without what is there for a visitor to press.
   await run(`document.head.insertAdjacentHTML('beforeend', '<style>.top,astro-dev-toolbar,.stops,.quiet,main > :not(.story),footer{display:none!important}.story{height:100vh!important;min-height:0!important}.story .says{bottom:0!important}</style>'); document.fonts.ready.then(() => 1)`);
   // Time stands still between two pictures, so that every picture is exact.
   const step = `document.getAnimations().forEach((a) => { a.pause(); const end = a.effect.getComputedTiming().endTime, t = Number(a.currentTime ?? 0) + ${1000 / FPS}; if (t >= end) a.finish(); else a.currentTime = t; }); new Promise((r) => requestAnimationFrame(() => r(1)))`;
-  const [pipe, filmed] = ffmpeg('-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', film);
+  const [pipe, filmed] = ffmpeg('-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'slow', '-crf', '14', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', film);
   const seconds = [1.4, 2.8, 3.6, 3.2, 3.6, 3.4];
   for (let scene = 0; scene < seconds.length; scene++) {
     if (scene) await run(`document.querySelector('.say:not([inert]) [data-next]').click()`);
@@ -34,6 +34,6 @@ try {
   pipe.end(); await filmed;
   await size(1200, 630); for (let n = 0; n < 30; n++) await run(step);
   writeFileSync(path.join(images, 'share.jpg'), await shot('jpeg'));
-  await ffmpeg('-i', film, '-vf', 'fps=15,scale=800:-1:flags=lanczos', '-c:v', 'libwebp_anim', '-quality', '60', '-compression_level', '3', '-loop', '0', path.join(images, 'story.webp'))[1];
+  await ffmpeg('-i', film, '-vf', 'fps=15,scale=1280:-1:flags=lanczos', '-c:v', 'libwebp_anim', '-quality', '80', '-compression_level', '3', '-loop', '0', path.join(images, 'story.webp'))[1];
   console.log('done');
 } finally { sock.close(); chrome.kill(); await new Promise((r) => setTimeout(r, 400)); try { rmSync(profile, { recursive: true, force: true, maxRetries: 5 }); } catch {} }
