@@ -1,0 +1,12 @@
+---
+// A guide video, made by user-guide/make.sh. Nothing is loaded before someone presses play.
+import { t, asset, type Lang } from '../i18n';
+interface Props { lang: Lang; name: 'phone' | 'laptop' }
+const { lang, name } = Astro.props;
+const words = t(lang).guide.video[name];
+---
+<figure class="film tilt">
+  <video controls muted playsinline preload="none" width="1280" height="720" poster={asset(`howto/${name}-${lang}-6.webp`)} src={asset(`howto/${name}-${lang}.mp4`)} aria-label={words}></video>
+  <button type="button" class="play" aria-label={words}><svg><use href="#i-play"/></svg></button>
+  <figcaption>{words}</figcaption>
+</figure>

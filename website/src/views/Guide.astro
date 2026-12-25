@@ -1,5 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
+import Video from '../components/Video.astro';
+import { guideData } from '../data/structured';
 import { t, asset, type Lang } from '../i18n';
 interface Props { lang: Lang }
 const { lang } = Astro.props;
@@ -21,11 +23,10 @@ const copies = [
   { label: g.copyLabels.port, value: '8080' },
 ];
 ---
-<Base lang={lang} page="/guide/" meta={d.meta.guide}>
+<Base lang={lang} page="/guide/" meta={d.meta.guide} data={guideData(lang)}>
   <section class="page-head">
     <div class="wrap">
       <div class="sec-head">
-        <span class="eyebrow">{g.eyebrow}</span>
         <h1>{g.title}</h1>
         <p>{g.lede}</p>
       </div>
@@ -47,11 +48,22 @@ const copies = [
             <div class="panel" role="tabpanel" id={`p-${tb.key}`} aria-labelledby={`t-${tb.key}`} hidden={i !== 0}>
               <p class="who" set:html={tb.panel.who} />
               {videos[tb.key] && (
-                <figure class="guide-video">
-                  <video controls muted playsinline loop preload="none" width="1280" height="720" poster={howto(`${videos[tb.key]}-${lang}-1.webp`)} src={howto(`${videos[tb.key]}-${lang}.mp4`)} aria-label={g.video[videos[tb.key]]}></video>
-                  <figcaption>{g.video[videos[tb.key]]}</figcaption>
-                </figure>
+                <div class="walk">
+                  <ol tabindex="0" aria-label={g.video.pictures}>
+                    {g.video.steps[videos[tb.key]].map((alt, n) => (
+                      <li><img loading={n ? 'lazy' : 'eager'} decoding="async" width="1280" height="720" src={howto(`${videos[tb.key]}-${lang}-${n + 1}.webp`)} alt={`${n + 1}. ${alt}`} /></li>
+                    ))}
+                  </ol>
+                  <div class="walk-nav">
+                    <button type="button" class="btn btn-ghost" data-walk="-1" disabled>{g.back}</button>
+                    <span aria-live="polite">1 / 6</span>
+                    <button type="button" class="btn btn-primary" data-walk="1">{g.next}</button>
+                  </div>
+                </div>
               )}
+              {videos[tb.key] && <Video lang={lang} name={videos[tb.key]} />}
+              <details class="fold" open={!videos[tb.key]}>
+              <summary>{g.words}</summary>
               <ol class="steps">
                 {tb.panel.steps.map((st, n) => (
                   <li data-n={n + 1}><div>
@@ -65,24 +77,17 @@ const copies = [
                   </div></li>
                 ))}
               </ol>
-              {videos[tb.key] && (
-                <div class="guide-pics">
-                  <h3>{g.video.pictures}</h3>
-                  <ol>
-                    {g.video.steps[videos[tb.key]].map((alt, n) => (
-                      <li><img loading="lazy" decoding="async" width="1280" height="720" src={howto(`${videos[tb.key]}-${lang}-${n + 1}.webp`)} alt={`${n + 1}. ${alt}`} /></li>
-                    ))}
-                  </ol>
-                </div>
-              )}
               <div class="tip"><svg><use href="#i-warn"/></svg><p set:html={tb.panel.tip} /></div>
+              </details>
+              <details class="fold">
+              <summary>{g.troubleTitle}</summary>
               <div class="table-wrap">
-                <h3>{g.troubleTitle}</h3>
                 <table>
                   <thead><tr><th scope="col">{g.issue}</th><th scope="col">{g.fix}</th></tr></thead>
                   <tbody>{tb.panel.trouble.map(([issue, fix]) => <tr><td>{issue}</td><td set:html={fix} /></tr>)}</tbody>
                 </table>
               </div>
+              </details>
             </div>
           ))}
         </div>

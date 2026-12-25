@@ -1,12 +1,13 @@
 ---
 import '../styles/global.css';
 import '../styles/site.css';
+import '../styles/story.css';
 import Icons from '../components/Icons.astro';
 import { t, href, asset, altPath, type Lang } from '../i18n';
 import { REPO, release } from '../data/release';
 
-interface Props { lang: Lang; page: string; meta: { title: string; desc: string } }
-const { lang, page, meta } = Astro.props;
+interface Props { lang: Lang; page: string; meta: { title: string; desc: string }; data?: object[] }
+const { lang, page, meta, data = [] } = Astro.props;
 const d = t(lang);
 const site = Astro.site!.toString().replace(/\/$/, '');
 const canonical = site + href(lang, page);
@@ -16,6 +17,11 @@ const nav = [
   { key: 'download', path: '/download/', label: d.nav.download },
   { key: 'faq', path: '/faq/', label: d.nav.faq },
 ];
+const image = site + asset('images/share.jpg');
+if (page !== '/' && page !== '/404/') data.push({ '@type': 'BreadcrumbList', itemListElement: [
+  { '@type': 'ListItem', position: 1, name: 'Hotspot Bypass VPN', item: site + href(lang, '/') },
+  { '@type': 'ListItem', position: 2, name: nav.find((n) => n.path === page)?.label, item: canonical },
+] });
 const current = (path: string) => (path === page ? 'page' : undefined);
 ---
 <!doctype html>
@@ -30,6 +36,7 @@ const current = (path: string) => (path === page ? 'page' : undefined);
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{meta.title}</title>
   <meta name="description" content={meta.desc}>
+  {page === '/404/' ? <meta name="robots" content="noindex"> : <meta name="robots" content="max-image-preview:large, max-video-preview:-1">}
   <link rel="canonical" href={canonical}>
   <link rel="alternate" hreflang="en" href={site + href('en', page)}>
   <link rel="alternate" hreflang="zh-CN" href={site + href('zh', page)}>
@@ -38,10 +45,17 @@ const current = (path: string) => (path === page ? 'page' : undefined);
   <meta property="og:title" content={meta.title}>
   <meta property="og:description" content={meta.desc}>
   <meta property="og:url" content={canonical}>
-  <meta property="og:image" content={site + asset('images/app_logo.png')}>
-  <meta name="twitter:card" content="summary">
-  <meta name="theme-color" content="#0b0816" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#fbfaff" media="(prefers-color-scheme: light)">
+  <meta property="og:site_name" content="Hotspot Bypass VPN">
+  <meta property="og:locale" content={lang === 'zh' ? 'zh_CN' : 'en_US'}>
+  <meta property="og:image" content={image}>
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content={d.story.scenes[5].title}>
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="sitemap" href={asset('sitemap.xml')}>
+  {data.length > 0 && <script is:inline type="application/ld+json" set:html={JSON.stringify({ '@context': 'https://schema.org', '@graph': data }).replace(/</g, '\\u003c')} />}
+  <meta name="theme-color" content="#0b1226" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
   <link rel="icon" href={asset('favicon.svg')} type="image/svg+xml">
   <link rel="icon" href={asset('images/ic_launcher.webp')} type="image/webp">
   <link rel="preconnect" href="https://fonts.googleapis.com">

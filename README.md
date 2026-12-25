@@ -4,12 +4,10 @@
 
 # Hotspot Bypass VPN
 
-### 🔥 Turn your phone into an unlimited hotspot. No caps. No throttling. No root.
+### Share your phone's data. Skip the hotspot cap.
 
-**Your plan has unlimited data. Now your hotspot does too.**
-
-Share your phone's mobile data with phones, laptops, PS5, Xbox, Switch and smart TVs over Wi-Fi Direct.<br>
-Your carrier sees normal phone traffic, not tethering. 100% free and open source.
+Use your phone's mobile data on laptops, phones, PS5, Xbox, Switch and smart TVs.<br>
+Free and open source. No root, no account, no ads.
 
 [![Latest release](https://img.shields.io/github/v/release/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot?style=flat-square&color=3ad8b2&label=release)](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/total?style=flat-square&color=8d72ff)](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases)
@@ -19,81 +17,83 @@ Your carrier sees normal phone traffic, not tethering. 100% free and open source
 ![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white)
 ![Linux](https://img.shields.io/badge/Linux-x86__64%20%7C%20ARM64-FCC624?style=flat-square&logo=linux&logoColor=black)
 
-### [🌐 Website](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/) · [⬇️ Download](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/download/) · [📖 Setup guide](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/guide/) · [❓ FAQ](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/faq/) · [🇨🇳 中文](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/zh/)
+[![Download for Android](https://img.shields.io/badge/Download-Android-1d56d8?style=for-the-badge&logo=android&logoColor=white)](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot-Bypass-VPN.apk)
+[![Download for Windows](https://img.shields.io/badge/Download-Windows-1d56d8?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/HotspotBypassVPNSetup.exe)
+[![Download for Linux](https://img.shields.io/badge/Download-Linux-1d56d8?style=for-the-badge&logo=linux&logoColor=white)](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot_Bypass_VPN_Linux-x86_64.AppImage)
 
-<br>
+<a href="https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/"><img src="website/public/images/story.webp" alt="A phone starts sharing, then a second phone, a laptop and a game console come online" width="800"></a>
 
-<img src="website/public/images/screenshot-host.jpg" alt="Share (Host) mode with the Wi-Fi details and the live delay" width="240">
-&nbsp;&nbsp;&nbsp;
-<img src="website/public/images/screenshot-client.jpg" alt="Connect (Client) mode with the live delay, speed and time" width="240">
+**[▶ Play it yourself in 3D](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/)**
 
-<sub>Share mode on the phone with data (left) · Connect mode on another phone (right)</sub>
+[🌐 Website](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/) · [⬇️ Download](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/download/) · [📖 Setup guide](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/guide/) · [❓ FAQ](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/faq/) · [🇨🇳 中文](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/zh/)
 
 </div>
 
----
+## 🎬 Watch how it works
 
-## Why Hotspot Bypass VPN?
+<table>
+<tr>
+<td width="50%"><a href="https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/#watch"><img src="website/public/howto/phone-en-moving.webp" alt="Connecting one phone to another in six steps"></a></td>
+<td width="50%"><a href="https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/#watch"><img src="website/public/howto/laptop-en-moving.webp" alt="Connecting a laptop to the phone in six steps"></a></td>
+</tr>
+<tr>
+<td align="center"><b>Phone to phone</b><br><a href="https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/#watch">▶ Play the video (38 s)</a></td>
+<td align="center"><b>Laptop to phone</b><br><a href="https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/#watch">▶ Play the video (37 s)</a></td>
+</tr>
+</table>
 
-Your plan says "unlimited data", but the hotspot is capped at a few GB, throttled to a crawl, or blocked. **Hotspot Bypass VPN gives you an unlimited hotspot from the data you already pay for.** It skips Android's built-in tethering. The host phone opens a **Wi-Fi Direct** network and a local **SOCKS5 proxy**, so traffic from other devices leaves the phone as if the phone made it.
+## 🚀 Start in three steps
+
+<table>
+<tr>
+<td width="33%"><img src="website/public/howto/phone-en-1.webp" alt="Tap START SERVICE on the phone with mobile data"></td>
+<td width="33%"><img src="website/public/howto/phone-en-3.webp" alt="Join the phone's Wi-Fi on the other device"></td>
+<td width="33%"><img src="website/public/howto/phone-en-6.webp" alt="The other device is online"></td>
+</tr>
+<tr>
+<td align="center"><b>1. Share</b><br>Tap <b>START SERVICE</b> on the phone with data.</td>
+<td align="center"><b>2. Join</b><br>Scan the QR code, or type the Wi-Fi name and password the phone shows.</td>
+<td align="center"><b>3. Connect</b><br>Tap <b>START VPN</b> on a phone, or <b>Connect</b> on a laptop.</td>
+</tr>
+</table>
+
+🎮 **PS5, Xbox, Switch or TV?** Connect a Windows laptop first, open **Share** and click **Start sharing**. Then join the laptop's Wi-Fi or plug in a network cable.
+
+Every step in pictures, with help if something goes wrong: **[Setup guide](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/guide/)**
+
+## ⚡ Why not the normal hotspot?
 
 |  | Normal hotspot | Hotspot Bypass VPN |
 |---|:---:|:---:|
-| Hotspot data limit | Capped (often 5–50 GB) | **Unlimited*** |
-| Hotspot speed throttling | Common | **None*** |
-| Root needed | No | No |
-| Works for phones, laptops, consoles and TVs | Yes | Yes |
-| Full VPN on Windows and Linux (games, every app) | n/a | Yes |
-| UDP for games and voice chat | Yes | Yes |
-| Price | Carrier add-on | **Free** |
+| **Data limit** | Capped, often 5–50 GB | ♾️ Your whole phone plan* |
+| **Slowed down** | Common | No* |
+| **Games and voice chat (UDP)** | ✅ | ✅ |
+| **Laptops, consoles, TVs** | ✅ | ✅ |
+| **Root needed** | No | No |
+| **Price** | Often an add-on | **Free** |
 
-<sub>*Shared traffic uses your normal phone data, so it follows your phone plan's limits, not the hotspot allowance. Results depend on how your carrier detects tethering. It works for most people, but no app can promise every carrier in every country.</sub>
+<sub>*Shared traffic uses your normal phone data, so your plan's own limits still apply. Carriers detect tethering in different ways. It works for most people, but no app can promise every carrier in every country.</sub>
 
-## ✨ Features
+## ✨ What you get
 
-- ♾️ **Unlimited hotspot.** No hotspot data cap and no tethering throttle. Use your full mobile data plan on every device.
-- 📡 **Wi-Fi Direct sharing.** A direct phone-to-device link instead of Android's hotspot.
-- 🎮 **Built for gaming.** UDP support for Roblox, Discord voice and other real-time traffic, with MTU tuned to 1350.
-- 👥 **Many devices at once.** Up to 256 connections in total and 128 per device, so one busy client can't hog the host.
-- 🔒 **Stays on when locked.** A foreground service and wake lock keep sharing alive with the screen off or the app swiped away.
-- 💻 **Full VPN on Windows and Linux.** A virtual adapter (TUN) sends every app and game through the phone. No proxy settings needed.
-- 📺 **Consoles and TVs.** The Windows app shares its connection with a PS5, Xbox, Switch or smart TV over Mobile Hotspot or an Ethernet cable.
-- 🩺 **Self-healing.** The laptop app keeps checking the connection and recovers on its own.
-- 🚫 **No root, no account, no ads.**
-
-## 🧭 How it works
+| 🎮<br>Made for games<br>UDP for Roblox, Discord and more | 👥<br>Many devices at once<br>256 connections, 128 per device | 💻<br>Every app on your laptop<br>A full VPN on Windows and Linux |
+|:---:|:---:|:---:|
+| 📺<br>**Consoles and TVs**<br>Through a Windows laptop | 🔒<br>**Screen off, still on**<br>Lock the phone and it keeps sharing | 🩺<br>**Repairs itself**<br>The laptop app checks and reconnects |
 
 ```mermaid
 flowchart LR
-    A["📶 Mobile data<br/>4G / 5G"] --> B["📱 Host phone<br/>Share mode"]
-    B -- "Wi-Fi Direct" --> C["📱 Android phone<br/>Connect mode · VPN"]
-    B -- "Wi-Fi Direct" --> D["💻 Windows / Linux laptop<br/>Full VPN"]
-    D -- "Hotspot or Ethernet" --> E["🎮 PS5 · Xbox · Switch · TV"]
+    A["📶 Mobile data"] --> B["📱 Your phone"]
+    B -- "Wi-Fi Direct" --> C["📱 Other phone"]
+    B -- "Wi-Fi Direct" --> D["💻 Laptop"]
+    D -- "Hotspot or cable" --> E["🎮 PS5 · Xbox · Switch · TV"]
 ```
 
-## 🚀 Quick start
+Your phone opens a **Wi-Fi Direct** network and a local **SOCKS5 proxy** instead of Android's hotspot. What the other devices send leaves the phone as the phone's own traffic.
 
-> Full step-by-step instructions with troubleshooting: **[Setup guide](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/guide/)**
+## ⬇️ All downloads
 
-**1. Host phone (the phone with data)**
-Install the APK, open **Share (Host)**, pick **5 GHz** for gaming, and tap **START SERVICE**. Allow battery optimization to be ignored so it keeps running.
-
-| Wi-Fi name | Password | Proxy IP | Port |
-|---|---|---|---|
-| `DIRECT-HotspotBypass` | Shown in the app | `192.168.49.1` | `8080` |
-
-Each phone creates its own random password. You can change it in **Settings**.
-
-**2. Connect a device**
-
-| Device | What to do |
-|---|---|
-| 📱 **Android phone** | Join the Wi-Fi above (tap **Show QR code** on the host phone and scan it, or type the password), open **Connect (Client)**, enter `192.168.49.1` and `8080`, then tap **START VPN**. |
-| 💻 **Windows laptop** | Open **Hotspot Bypass VPN**, type the Wi-Fi name and password from the phone, then click **Connect**. The app joins the Wi-Fi by itself and remembers it. |
-| 🐧 **Linux laptop** | The same. Enter your password when the administrator prompt appears. |
-| 🎮 **Console or TV** | Connect the laptop first. Under **Share**, pick Wi-Fi hotspot or Network cable, then click **Start sharing**. On the console, leave IP and DNS automatic and the proxy off. |
-
-## ⬇️ Download
+<details>
+<summary><b>Every file and what it needs</b> (portable, ARM64, .deb)</summary>
 
 | Platform | File | Requirements |
 |---|---|---|
@@ -108,12 +108,19 @@ Each phone creates its own random password. You can change it in **Settings**.
 
 SHA-256 hashes and the changelog are on the **[download page](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/download/)**.
 
+</details>
+
+<details>
+<summary><b>Windows Defender shows a warning, or Linux asks for something</b></summary>
+
 > [!NOTE]
 > Windows Defender may flag the Windows client as `Trojan:Win32/Wacatac.H!ml`. This is a machine-learning false positive: the app changes routes and DNS, which looks like VPN hijacking. Verify the SHA-256 hash or run it from source. See [issue #11](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues/11).
 >
 > The Linux app needs `iproute2`, WebKitGTK 4.1 and, to join the Wi-Fi by itself, NetworkManager. The .deb installs what is missing; for the AppImage, install `libwebkit2gtk-4.1-0` yourself if it is not there. The .deb installs a polkit policy, so the administrator password is remembered for a few minutes. The AppImage asks every time it changes the network configuration. Joining the phone's Wi-Fi Direct network depends on the Wi-Fi card and driver; if your adapter cannot join a `DIRECT-…` group, use the Android client instead.
 >
 > On Ubuntu 24.04 and newer the AppImage may need FUSE 2: install `libfuse2`, or run it with `--appimage-extract-and-run`.
+
+</details>
 
 ## ❓ FAQ
 
@@ -143,7 +150,10 @@ Set **Private DNS** on the client phone to Off or Automatic, then reconnect the 
 
 More answers: **[full FAQ](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/faq/)**
 
-## 🛠️ Build from source
+## 🛠️ For developers
+
+<details>
+<summary><b>Build from source, tests and website</b></summary>
 
 **Android app**
 ```bash
@@ -180,6 +190,10 @@ npm install
 npm run dev
 ```
 
+The moving pictures above come from `user-guide/make.sh` (the guides) and `node user-guide/story.mjs` (the 3D story, with the website running).
+
+</details>
+
 <details>
 <summary><b>Technical details</b></summary>
 
@@ -202,7 +216,7 @@ Bug reports, ideas and pull requests are welcome. When reporting a problem, incl
 - 🐛 [Report a bug](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues/new)
 - 💬 [Browse issues](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues)
 
-If this app gave you an unlimited hotspot, consider giving it a ⭐. It helps other people find it.
+**Did it help you? Give it a ⭐. That is how other people find it.**
 
 ## ⚖️ Disclaimer
 
