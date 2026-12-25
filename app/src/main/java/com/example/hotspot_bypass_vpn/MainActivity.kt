@@ -14,7 +14,10 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,6 +50,8 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
+import android.os.UserManager
 import kotlin.concurrent.thread
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
@@ -110,6 +115,8 @@ data class HostInfo(
     val port: String
 )
 
+private const val VPN_START_TIMEOUT_MS = 10_000L
+
 class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener {
 
     private lateinit var manager: WifiP2pManager
@@ -118,6 +125,8 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
     private val intentFilter = IntentFilter()
 
     private var hostInfoState = mutableStateOf<HostInfo?>(null)
+    // Almost always this address, but Android can pick another one; see onConnectionInfoAvailable.
+    private var groupOwnerIp = "192.168.49.1"
     private var logState = mutableStateListOf<String>()
     private var clientIp = mutableStateOf("192.168.49.1")
     private var clientPort = mutableStateOf("8080")
@@ -128,6 +137,9 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
     // --- CRITICAL STATES ---
     private var isHostRunning = mutableStateOf(false)
     private var isClientRunning = mutableStateOf(false)
+    private var vpnProblem = mutableStateOf<VpnProblem?>(null)
+    // When the VPN was asked to start, or null once the service has answered. See syncServiceStates.
+    private var vpnStartedAt: Long? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -139,6 +151,11 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
             addAction(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION)
             addAction(WifiP2pManager.WIFI_P2P_THIS_DEVICE_CHANGED_ACTION)
         }
+
+        // From here to onDestroy, so that a failure is not missed while another app is in front.
+        ContextCompat.registerReceiver(
+            this, vpnStatusReceiver, IntentFilter(MyVpnServiceTun2Socks.ACTION_STATUS), ContextCompat.RECEIVER_NOT_EXPORTED
+        )
 
         // Load saved band preference
         selectedBand.intValue = getSharedPreferences("bypass_vpn_prefs", Context.MODE_PRIVATE).getInt("selected_band", 1)
@@ -299,9 +316,10 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
 
     @Composable
     fun SettingsScreen() {
-        val prefs = remember { getSharedPreferences("bypass_vpn_prefs", Context.MODE_PRIVATE) }
-        var ssid by remember { mutableStateOf(prefs.getString("wifi_ssid", "DIRECT-HotspotBypass") ?: "DIRECT-HotspotBypass") }
-        var password by remember { mutableStateOf(prefs.getString("wifi_password", "87654321") ?: "87654321") }
+        val saved = remember { WifiCredentials.loadOrCreate(this) }
+        var ssid by remember { mutableStateOf(saved.ssid) }
+        var password by remember { mutableStateOf(saved.password) }
+        val passwordProblem = WifiCredentials.passwordProblem(password)
         var passwordVisible by remember { mutableStateOf(false) }
 
         Card(
@@ -330,6 +348,8 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
                     value = password,
                     onValueChange = { password = it },
                     label = { Text("Password") },
+                    isError = passwordProblem != null,
+                    supportingText = passwordProblem?.let { { Text(it) } },
                     modifier = Modifier.fillMaxWidth(),
                     leadingIcon = { Icon(Icons.Default.Lock, null) },
                     trailingIcon = {
@@ -341,6 +361,8 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
                         }
                     },
                     visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    // Without this, keyboards suggest and learn the password, and Chinese ones convert it.
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     shape = RoundedCornerShape(12.dp),
                     singleLine = true
                 )
@@ -349,10 +371,7 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
 
                 Button(
                     onClick = {
-                        prefs.edit()
-                            .putString("wifi_ssid", ssid)
-                            .putString("wifi_password", password)
-                            .apply()
+                        WifiCredentials.save(this@MainActivity, WifiCredentials(ssid, password))
                         if (isHostRunning.value) {
                             handleStopHost()
                             Handler(Looper.getMainLooper()).postDelayed({
@@ -361,6 +380,7 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
                         }
                         showSettings.value = false
                     },
+                    enabled = passwordProblem == null,
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
@@ -572,6 +592,8 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
 
                 Spacer(modifier = Modifier.height(16.dp))
 
+                vpnProblem.value?.let { VpnProblemCard(it) }
+
                 if (!isClientRunning.value) {
                     Button(
                         onClick = { handleConnectClient() },
@@ -634,6 +656,36 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
             runOnUiThread {
                 startVpnService(clientIp.value, clientPort.value.toIntOrNull() ?: 8080)
                 logState.add("VPN reconnected")
+            }
+        }
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @Composable
+    private fun VpnProblemCard(problem: VpnProblem) {
+        // On most phones the button is near the bottom edge, so the message would start out of sight.
+        val intoView = remember { BringIntoViewRequester() }
+        LaunchedEffect(problem) { intoView.bringIntoView() }
+
+        Card(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp).bringIntoViewRequester(intoView),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer
+            )
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text("VPN not started", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(problem.message, fontSize = 14.sp)
+                if (problem.settingsLabel != null && problem.settingsAction != null) {
+                    TextButton(
+                        onClick = { openSettings(problem.settingsAction) },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer)
+                    ) {
+                        Text(problem.settingsLabel, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
     }
@@ -794,10 +846,12 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
     private fun handleStartHost() {
         if (checkHardwareStatus()) {
             if (!isIgnoringBatteryOptimizations()) {
-                requestIgnoreBatteryOptimizations()
+                Toast.makeText(this, "Choose \"Allow\" or \"No restrictions\", then start sharing again.", Toast.LENGTH_LONG).show()
+                openSettings(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
                 return
             }
             val intent = Intent(this, HostService::class.java).apply { putExtra("WIFI_BAND", selectedBand.intValue) }
+            WifiCredentials.loadOrCreate(this).putInto(intent)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 startForegroundService(intent)
             } else {
@@ -830,7 +884,8 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
         }
         if (checkHardwareStatus()) {
             if (!isIgnoringBatteryOptimizations()) {
-                requestIgnoreBatteryOptimizations()
+                vpnProblem.value = VpnProblem.BATTERY_LIMITED
+                logState.add("VPN not started: battery saving is on for this app.")
                 return
             }
             if (getPrivateDnsMode() == "hostname") {
@@ -846,6 +901,7 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
         val intent = Intent(this, MyVpnServiceTun2Socks::class.java).apply { action = MyVpnServiceTun2Socks.ACTION_STOP }
         startService(intent)
         isClientRunning.value = false
+        vpnStartedAt = null
         logState.add("VPN Client Stopped.")
 
         // FIX: Use vpnRunning = false
@@ -863,6 +919,8 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
             startService(intent)
         }
         isClientRunning.value = true
+        vpnStartedAt = SystemClock.elapsedRealtime()
+        vpnProblem.value = null
         logState.add("VPN Client Starting...")
 
         // FIX: Use vpnRunning instead of hostRunning
@@ -872,6 +930,10 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
     override fun onConnectionInfoAvailable(info: WifiP2pInfo?) {
         if (info != null && info.groupFormed && info.isGroupOwner) {
             isHostRunning.value = true
+            info.groupOwnerAddress?.hostAddress?.let { address ->
+                groupOwnerIp = address
+                hostInfoState.value = hostInfoState.value?.copy(ip = address)
+            }
         }
     }
 
@@ -880,7 +942,7 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
             hostInfoState.value = HostInfo(
                 ssid = group.networkName ?: "Unknown",
                 pass = group.passphrase ?: "N/A",
-                ip = "192.168.49.1",
+                ip = groupOwnerIp,
                 port = "8080"
             )
             isHostRunning.value = true
@@ -915,13 +977,6 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
         } else true
     }
 
-    private fun requestIgnoreBatteryOptimizations() {
-        val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-            data = Uri.parse("package:$packageName")
-        }
-        startActivity(intent)
-    }
-
     private fun prepareVpn(ip: String, port: Int) {
         val intent = VpnService.prepare(this)
         if (intent != null) {
@@ -933,14 +988,41 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 102 && resultCode == RESULT_OK) {
+        if (requestCode != 102) return
+        if (resultCode == RESULT_OK) {
             startVpnService(clientIp.value, clientPort.value.toIntOrNull() ?: 8080)
+        } else {
+            showVpnRefusal()
         }
     }
 
-    private val logReceiver = object : BroadcastReceiver() {
+    // Android closes its VPN question without showing it when another VPN is always-on or when VPNs
+    // are restricted. The result is the same as when the user taps Cancel.
+    private fun showVpnRefusal() {
+        val userManager = getSystemService(Context.USER_SERVICE) as UserManager
+        val restricted = userManager.hasUserRestriction(UserManager.DISALLOW_CONFIG_VPN)
+        vpnProblem.value = if (restricted) VpnProblem.RESTRICTED else VpnProblem.NOT_ALLOWED
+        logState.add(if (restricted) "VPN not started: this phone does not allow new VPNs." else "VPN not started: Android did not allow it.")
+    }
+
+    private fun openSettings(action: String) {
+        val intent = Intent(action)
+        // This page opens for one app, so it has to be told which.
+        if (action == Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS) intent.data = Uri.parse("package:$packageName")
+        try {
+            startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            startActivity(Intent(Settings.ACTION_SETTINGS))
+        }
+    }
+
+    private val vpnStatusReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            intent?.getStringExtra("message")?.let { logState.add(it) }
+            intent?.getStringExtra(MyVpnServiceTun2Socks.EXTRA_LOG)?.let { logState.add(it) }
+            val problem = intent?.getStringExtra(MyVpnServiceTun2Socks.EXTRA_PROBLEM)?.let(VpnProblem::valueOf)
+            vpnStartedAt = null
+            vpnProblem.value = problem
+            isClientRunning.value = problem == null
         }
     }
 
@@ -948,16 +1030,20 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
         super.onResume()
         receiver = WiFiDirectBroadcastReceiver(manager, channel, this)
         registerReceiver(receiver, intentFilter)
-        ContextCompat.registerReceiver(this, logReceiver, IntentFilter("VPN_LOG"), ContextCompat.RECEIVER_NOT_EXPORTED)
 
         // SYNC STATES ON RESUME
         syncServiceStates()
+        if (vpnProblem.value == VpnProblem.BATTERY_LIMITED && isIgnoringBatteryOptimizations()) vpnProblem.value = null
     }
 
     override fun onPause() {
         super.onPause()
         try { unregisterReceiver(receiver) } catch (e: Exception) {}
-        try { unregisterReceiver(logReceiver) } catch (e: Exception) {}
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(vpnStatusReceiver)
+        super.onDestroy()
     }
 
     private fun getPrivateDnsMode(): String {
@@ -986,7 +1072,10 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
     }
 
     private fun syncServiceStates() {
-        isClientRunning.value = isServiceRunning(MyVpnServiceTun2Socks::class.java)
+        // Coming back from Android's VPN question, the service was only just asked to start and is not
+        // listed yet. Its own answer follows within seconds.
+        val starting = vpnStartedAt?.let { SystemClock.elapsedRealtime() - it < VPN_START_TIMEOUT_MS } == true
+        isClientRunning.value = starting || isServiceRunning(MyVpnServiceTun2Socks::class.java)
         isHostRunning.value = isServiceRunning(HostService::class.java)
 
         val fineLocation = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)

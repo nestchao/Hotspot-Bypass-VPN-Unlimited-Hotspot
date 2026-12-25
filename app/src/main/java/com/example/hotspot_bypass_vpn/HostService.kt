@@ -21,6 +21,7 @@ class HostService : Service() {
     private lateinit var p2pManager: WifiP2pManager
     private lateinit var p2pChannel: WifiP2pManager.Channel
     private var preferredBand = 1 // 1 for 2.4GHz, 2 for 5GHz
+    private var credentials: WifiCredentials? = null
 
     companion object {
         var isServiceRunning = false
@@ -63,6 +64,9 @@ class HostService : Service() {
         } else {
             preferredBand = prefs.getInt("last_wifi_band", 1)
         }
+        // The system restarts this service without an intent, in a new process that reads the
+        // saved values from disk.
+        credentials = WifiCredentials.from(intent) ?: WifiCredentials.read(this)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(2, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
@@ -97,25 +101,23 @@ class HostService : Service() {
 
     @SuppressLint("MissingPermission")
     private fun createGroupWithPassword() {
-        // Use the Builder to set the specific password (Android 10+)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        // Use the Builder to set the specific password (Android 10+). Without saved credentials
+        // Android picks a random name and password, which the app shows as well.
+        val wifi = credentials
+        if (wifi != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             try {
-                val prefs = getSharedPreferences("bypass_vpn_prefs", MODE_PRIVATE)
-                val ssid = prefs.getString("wifi_ssid", "DIRECT-HotspotBypass") ?: "DIRECT-HotspotBypass"
-                val password = prefs.getString("wifi_password", "87654321") ?: "87654321"
-
                 // 2437MHz = 2.4GHz Channel 6 | 5180MHz = 5GHz Channel 36
                 val frequency = if (preferredBand == 1) 2437 else 5180
 
                 val config = WifiP2pConfig.Builder()
-                    .setNetworkName(ssid)
-                    .setPassphrase(password)
+                    .setNetworkName(wifi.ssid)
+                    .setPassphrase(wifi.password)
                     .setGroupOperatingFrequency(frequency)
                     .build()
 
                 p2pManager.createGroup(p2pChannel, config, object : WifiP2pManager.ActionListener {
                     override fun onSuccess() {
-                        updateNotification("✓ Sharing Active | Pass: $password")
+                        updateNotification("✓ Sharing Active")
                     }
                     override fun onFailure(reason: Int) {
                         Log.e("HostService", "Config Group failed ($reason), trying legacy...")
@@ -149,6 +151,7 @@ class HostService : Service() {
 
         val restartIntent = Intent(applicationContext, HostService::class.java).apply {
             putExtra("WIFI_BAND", savedBand)
+            credentials?.putInto(this)
         }
         scheduleServiceRestart(this, restartIntent, requestCode = 1, logTag = "HostService")
 

@@ -201,13 +201,11 @@ class MyVpnServiceOptimized : VpnService() {
             val cachedIp = dnsCache.get(domain)
             if (cachedIp != null) {
                 // Cache hit! Return immediately without network call
-                DebugUtils.log("DNS Cache HIT: $domain")
                 val response = buildDnsResponse(dnsPayload, cachedIp)
                 val udpResponse = buildUdpPacket(destIp, destPort, srcIp, srcPort, response)
                 writeToVpn(udpResponse)
                 return
             }
-            DebugUtils.log("DNS Cache MISS: $domain")
         }
 
         // Cache miss or couldn't parse - do actual DNS lookup
@@ -250,7 +248,6 @@ class MyVpnServiceOptimized : VpnService() {
                         val ipAddress = extractIpFromDnsResponse(respBody)
                         if (ipAddress != null) {
                             dnsCache.put(domain, ipAddress)
-                            DebugUtils.log("DNS Cached: $domain -> ${ipAddress.joinToString(".")}")
                         }
                     }
 

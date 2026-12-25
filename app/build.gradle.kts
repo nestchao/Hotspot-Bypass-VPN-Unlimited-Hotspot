@@ -6,7 +6,7 @@ plugins {
 
 // The released APKs are signed with the project's own key. The release
 // workflow decodes it to a file and sets ANDROID_KEYSTORE_PATH. Without it,
-// the debug build uses this computer's own debug key, as before.
+// both build types use this computer's own debug key.
 val projectKeystore: String? = System.getenv("ANDROID_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
 
 android {
@@ -45,6 +45,8 @@ android {
             }
         }
         release {
+            // The published APK is this build: unlike a debug build it is not debuggable.
+            signingConfig = signingConfigs.getByName(if (projectKeystore != null) "project" else "debug")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

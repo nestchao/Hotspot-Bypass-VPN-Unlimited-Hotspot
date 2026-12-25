@@ -15,11 +15,11 @@ object DebugUtils {
         Log.e(TAG, "[${Thread.currentThread().name}] $message", e)
     }
 
-    fun testProxyConnection(proxyIp: String, proxyPort: Int): Boolean {
+    fun testProxyConnection(proxyIp: String, proxyPort: Int, openSocket: () -> Socket = { Socket() }): Boolean {
         return try {
             log("Testing connection to proxy: $proxyIp:$proxyPort")
             // use {} closes the socket on failure too, not only after a successful connect.
-            Socket().use { it.connect(InetSocketAddress(proxyIp, proxyPort), 5000) }
+            openSocket().use { it.connect(InetSocketAddress(proxyIp, proxyPort), 5000) }
             log("✓ Proxy connection test PASSED")
             true
         } catch (e: Exception) {

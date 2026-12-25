@@ -5,11 +5,15 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
 import android.net.VpnService
 import android.net.wifi.WifiManager
 import android.os.*
 import androidx.core.app.NotificationCompat
 import engine.Engine
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
 import kotlin.concurrent.thread
 
 class MyVpnServiceTun2Socks : VpnService() {
@@ -19,10 +23,20 @@ class MyVpnServiceTun2Socks : VpnService() {
     private var proxyPort = 0
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
+    @Volatile private var hostWifi: HostWifi? = null
+    @Volatile private var hostRelay: HostRelay? = null
 
     companion object {
         const val ACTION_STOP = "com.example.hotspot_bypass_vpn.STOP"
         var isServiceRunning = false // ADD THIS
+
+        /** Tells the app what happened. This service runs in its own process. */
+        const val ACTION_STATUS = "com.example.hotspot_bypass_vpn.VPN_STATUS"
+        const val EXTRA_LOG = "log"
+        /** Name of a [VpnProblem]. Absent when nothing is wrong. */
+        const val EXTRA_PROBLEM = "problem"
+
+        private const val FIND_WIFI_TIMEOUT_MS = 1_500L
     }
 
     override fun onCreate() {
@@ -75,15 +89,56 @@ class MyVpnServiceTun2Socks : VpnService() {
         startForegroundNotification()
 
         thread(name = "ProxyTest") {
-            if (DebugUtils.testProxyConnection(proxyIp, proxyPort)) {
-                startVpnWithTun2Socks()
-            } else {
-                updateNotification("Error: Cannot reach proxy at $proxyIp:$proxyPort")
-                stopSelf()
+            try {
+                connectToHost()
+            } catch (e: Exception) {
+                DebugUtils.error("Failed to connect", e)
+                fail(VpnProblem.FAILED, "VPN not started: ${e.message}")
             }
         }
 
         return START_STICKY
+    }
+
+    private fun connectToHost() {
+        val wifi = HostWifi(getSystemService(ConnectivityManager::class.java), InetAddress.getByName(proxyIp))
+        hostWifi = wifi
+        wifi.open()
+        val onHostWifi = wifi.await(FIND_WIFI_TIMEOUT_MS)
+        // With mobile data on, Android often prefers it because the host's Wi-Fi has no internet.
+        val needsRelay = onHostWifi && !wifi.isDefault()
+        val reachable = DebugUtils.testProxyConnection(proxyIp, proxyPort) { if (needsRelay) wifi.tcp() else Socket() }
+
+        if (!isServiceRunning) {
+            // Stopped in the meantime. onDestroy may have run before the network was requested.
+            wifi.close()
+            return
+        }
+        if (!reachable) {
+            fail(
+                if (onHostWifi) VpnProblem.HOST_SILENT else VpnProblem.NOT_ON_HOST_WIFI,
+                "VPN not started: cannot reach the host at $proxyIp:$proxyPort" +
+                    if (onHostWifi) "." else ", and this phone is not on its Wi-Fi."
+            )
+            return
+        }
+        if (needsRelay) {
+            DebugUtils.log("Android prefers another network. Reaching the host over its Wi-Fi.")
+            hostRelay = HostRelay(InetSocketAddress(proxyIp, proxyPort), wifi).also { it.start() }
+        }
+        startVpnWithTun2Socks()
+    }
+
+    /** Shows the problem in the app and stops. */
+    private fun fail(problem: VpnProblem, log: String) {
+        reportStatus(log, problem)
+        stopSelf()
+    }
+
+    private fun reportStatus(log: String, problem: VpnProblem? = null) {
+        val intent = Intent(ACTION_STATUS).setPackage(packageName).putExtra(EXTRA_LOG, log)
+        problem?.let { intent.putExtra(EXTRA_PROBLEM, it.name) }
+        sendBroadcast(intent)
     }
 
     private fun shutdownService() {
@@ -128,8 +183,7 @@ class MyVpnServiceTun2Socks : VpnService() {
 
             if (vpnInterface == null) {
                 DebugUtils.error("Failed to establish VPN interface")
-                updateNotification("Error: VPN interface creation failed")
-                stopSelf()
+                fail(VpnProblem.FAILED, "VPN not started: Android did not create the VPN.")
                 return
             }
 
@@ -142,8 +196,7 @@ class MyVpnServiceTun2Socks : VpnService() {
 
         } catch (e: Exception) {
             DebugUtils.error("Failed to start VPN", e)
-            updateNotification("Error: ${e.message}")
-            stopSelf()
+            fail(VpnProblem.FAILED, "VPN not started: ${e.message}")
         }
     }
 
@@ -151,7 +204,7 @@ class MyVpnServiceTun2Socks : VpnService() {
     // version kept an extra thread waking every 500 ms for as long as the VPN was up.
     private fun startTun2Socks(fd: Int) {
         try {
-            val socksProxy = "socks5://$proxyIp:$proxyPort"
+            val socksProxy = "socks5://" + (hostRelay?.let { "127.0.0.1:${it.port}" } ?: "$proxyIp:$proxyPort")
 
             DebugUtils.log("Configuring tun2socks engine...")
 
@@ -163,7 +216,8 @@ class MyVpnServiceTun2Socks : VpnService() {
             key.setDevice("fd://$fd")
             key.setProxy(socksProxy)
             key.setMTU(1420L)
-            key.setLogLevel("info")
+            // "info" logs every destination, and "warning" logs each one that fails.
+            key.setLogLevel("error")
 
             // Optional: Some versions allow setting DNS here,
             // but often it's handled by the VPN Builder routes
@@ -175,9 +229,10 @@ class MyVpnServiceTun2Socks : VpnService() {
 
             DebugUtils.log("✓ tun2socks started successfully!")
             updateNotification("✓ VPN Active - Connected to $proxyIp:$proxyPort")
+            reportStatus("VPN connected to $proxyIp:$proxyPort" + if (hostRelay != null) " over the host's Wi-Fi" else "")
         } catch (e: Exception) {
             DebugUtils.error("tun2socks error", e)
-            updateNotification("Error: ${e.message}")
+            fail(VpnProblem.FAILED, "VPN not started: ${e.message}")
         }
     }
 
@@ -254,6 +309,8 @@ class MyVpnServiceTun2Socks : VpnService() {
         } catch (e: Exception) {
             DebugUtils.error("Error stopping engine", e)
         }
+        hostRelay?.close()
+        hostWifi?.close()
 
         stopForeground(true)
         val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
