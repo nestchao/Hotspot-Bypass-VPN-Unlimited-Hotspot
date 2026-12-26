@@ -4,7 +4,7 @@ import '../styles/site.css';
 import '../styles/story.css';
 import Icons from '../components/Icons.astro';
 import { t, href, asset, altPath, type Lang } from '../i18n';
-import { REPO, release } from '../data/release';
+import { COUNTER, REPO, release } from '../data/release';
 
 interface Props { lang: Lang; page: string; meta: { title: string; desc: string }; data?: object[] }
 const { lang, page, meta, data = [] } = Astro.props;
@@ -107,7 +107,7 @@ const current = (path: string) => (path === page ? 'page' : undefined);
         <a href={`${REPO}/releases`}>{d.footer.releases}</a>
         <a href={`${REPO}/issues`}>{d.footer.issues}</a>
       </nav>
-      <div class="legal"><span>{release.version}</span><span>{d.footer.license}</span></div>
+      <div class="legal"><span id="visits" hidden title={d.footer.visitsHow} data-from={`${COUNTER}/counter/TOTAL.json`} data-one={d.footer.visit} data-many={d.footer.visits}></span><span>{release.version}</span><span>{d.footer.license}</span></div>
     </div>
   </footer>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -115,5 +115,7 @@ const current = (path: string) => (path === page ? 'page' : undefined);
   <script>
     import '../scripts/site';
   </script>
+  {/* One exact version: the browser refuses the file if it was changed. It does not count on localhost. */}
+  {page !== '/404/' && <script is:inline async src="https://gc.zgo.at/count.v5.js" data-goatcounter={`${COUNTER}/count`} crossorigin="anonymous" integrity="sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ"></script>}
 </body>
 </html>

@@ -48,6 +48,15 @@ if (heroBtn) {
   else if (/Linux/i.test(ua)) { heroBtn.href = ds.appimage!; txt.textContent = ds.dlLinux!; }
 }
 
+/* ---------- number of visits ---------- */
+const visits = $('#visits');
+if (visits) fetch(visits.dataset.from!).then((r) => (r.ok ? r.json() : null)).then((j) => {
+  const count = String(j?.count ?? '').trim();
+  if (!/[1-9]/.test(count)) return;
+  visits.textContent = (count === '1' ? visits.dataset.one! : visits.dataset.many!).replace('#', count);
+  visits.hidden = false;
+}).catch(() => { /* offline or blocked: the line stays hidden */ });
+
 /* ---------- copy buttons ---------- */
 const toast = $('#toast');
 let toastTimer: number | undefined;
