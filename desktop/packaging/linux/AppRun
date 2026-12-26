@@ -1,0 +1,4 @@
+#!/bin/sh
+# Starts the program in the AppImage. bundle.sh made the libraries look for their files from this folder.
+cd "$(dirname "$(readlink -f "$0")")/usr" || exit 1
+exec lib/hotspot-bypass/Hotspot_Bypass_VPN_Linux "$@"

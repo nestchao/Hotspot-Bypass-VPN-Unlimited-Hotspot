@@ -89,6 +89,7 @@ func (t *Tunnel) prepare(dns netip.Addr) error {
 		command = append([]string{pkexec}, command...)
 	}
 	t.helper = exec.Command(command[0], command[1:]...)
+	t.helper.Dir = "/" // the AppImage runs in its own mounted folder, which root may not read
 	in, err := t.helper.StdinPipe()
 	if err != nil {
 		return err

@@ -23,5 +23,6 @@ for g in phone laptop; do
   done
 done
 # The laptop app shows its own part. It draws that part's window itself: see app() in stage.js.
-cp $web/laptop-en.mp4 ../desktop/frontend/howto/laptop.mp4
+# As WebM, which the Linux AppImage can play with free parts only.
+ffmpeg -v error -y -i $web/laptop-en.mp4 -an -c:v libvpx-vp9 -crf 36 -b:v 0 -row-mt 1 -cpu-used 2 ../desktop/frontend/howto/laptop.webm
 cp $web/laptop-en-4.webp ../desktop/frontend/howto/laptop.webp

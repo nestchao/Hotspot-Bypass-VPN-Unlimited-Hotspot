@@ -110,7 +110,7 @@ const en = {
         ],
       },
       linux: {
-        who: 'For <b>Linux</b> laptops and PCs with Wi-Fi (Ubuntu 22.04+ / Debian 12+). The AppImage needs WebKitGTK 4.1 and pkexec.',
+        who: 'For <b>Linux</b> laptops and PCs with Wi-Fi (Ubuntu 22.04+ / Debian 12+). The AppImage needs pkexec.',
         steps: [
           { title: 'Install the laptop app', body: 'Install the .deb, which brings everything it needs. Or download the AppImage and make it executable (<code>chmod +x</code>). On Ubuntu 24.04+ without libfuse2, run the AppImage with <code>--appimage-extract-and-run</code>.' },
           { title: 'Type the Wi-Fi name and password', body: 'Open <b>Hotspot Bypass VPN</b> and type the Wi-Fi name and password that the host phone shows. NetworkManager remembers them.' },
@@ -118,7 +118,7 @@ const en = {
         ],
         tip: 'Network setup runs through a small root helper, so the app never runs as root. The .deb remembers the authorization for a few minutes; the AppImage may ask every time.',
         trouble: [
-          ['AppImage won\'t start', 'Install <code>libwebkit2gtk-4.1-0</code>, and on Ubuntu 24.04+ also <code>libfuse2</code>. Or use the .deb.'],
+          ['AppImage won\'t start', 'Get version 6.2.1 or newer, and install <code>fuse3</code> if it is missing. Or use the .deb.'],
           ['Online, but pages won\'t load', 'Click Disconnect, then Connect again. If names still can\'t be found, make sure systemd-resolved is running.'],
           ['No password prompt appears', 'Install <code>pkexec</code> (policykit-1), or start a polkit authentication agent on minimal desktops.'],
           ['Can\'t join the phone\'s Wi-Fi', 'Some Wi-Fi cards and drivers refuse Wi-Fi Direct groups. Try another adapter, or use the Android app on that device instead. Without NetworkManager, join the Wi-Fi yourself before you click Connect.'],
@@ -150,7 +150,7 @@ const en = {
       installer: { kind: 'Windows', title: 'Windows installer', reqs: ['Windows 10 / 11, 64-bit', 'Administrator rights', 'Start menu shortcut'], btn: 'Download installer' },
       zip: { kind: 'Windows portable', title: 'Portable ZIP', reqs: ['No install', 'Extract fully, then run', 'Runs from a USB drive'], btn: 'Download ZIP' },
       zipArm64: { kind: 'Windows on ARM', title: 'ARM64 portable', reqs: ['Windows 11 on ARM64', 'Snapdragon X and similar', 'Extract fully, then run'], btn: 'Download ARM64 ZIP' },
-      appimage: { kind: 'Linux', title: 'AppImage', reqs: ['x86_64 or ARM64', 'No install: chmod +x and run', 'Needs WebKitGTK 4.1 and pkexec'], btn: 'Download AppImage' },
+      appimage: { kind: 'Linux', title: 'AppImage', reqs: ['x86_64 or ARM64', 'No install: chmod +x and run', 'Needs pkexec'], btn: 'Download AppImage' },
       deb: { kind: 'Linux · Debian/Ubuntu', title: '.deb package', reqs: ['amd64 or arm64', 'Ubuntu 22.04+ / Debian 12+', 'Menu entry and polkit policy'], btn: 'Download .deb' },
     },
     hashTitle: 'Verify your download (SHA-256)',
@@ -204,7 +204,7 @@ const en = {
       { q: 'Why does Windows need administrator rights?', a: 'It creates a virtual network adapter and changes the routing table. Every VPN app on Windows needs this.' },
       { q: 'Can I use a desktop PC?', a: 'Yes, if it has Wi-Fi. A desktop without Wi-Fi can use a USB Wi-Fi adapter.' },
       { q: 'Does it work on Mac?', a: 'The laptop app supports Windows and Linux. A Mac can join the network a Windows laptop shares, or set a manual SOCKS5 proxy to <code>192.168.49.1:8080</code> for browsing.' },
-      { q: 'Does it work on Linux?', a: 'Yes. Download the AppImage or .deb for x86_64 or ARM64. It needs <b>WebKitGTK 4.1</b>, <b>pkexec</b> and <code>iproute2</code>, which the .deb installs for you. The window never runs as root; network setup goes through a polkit-authorized helper.' },
+      { q: 'Does it work on Linux?', a: 'Yes. Download the AppImage or .deb for x86_64 or ARM64. It needs <b>pkexec</b> and <code>iproute2</code>, which the .deb installs for you. The window never runs as root; network setup goes through a polkit-authorized helper.' },
       { q: 'Can my PS5 connect straight to the phone?', a: 'No. A PS5 can\'t run the app or use a SOCKS5 proxy, so it goes through a Windows laptop. That adds about 5–15 ms.' },
       { q: 'Does the laptop need a second Wi-Fi adapter?', a: 'Many laptops can stay on the VPN and run a hotspot on one adapter. If yours can\'t, use a cheap USB Wi-Fi adapter for the hotspot, or an Ethernet cable.' },
       { q: 'Why is my console\'s NAT type strict?', a: 'Mobile carriers often block incoming connections. Downloads and most games work, but some peer-to-peer games may not.' },
