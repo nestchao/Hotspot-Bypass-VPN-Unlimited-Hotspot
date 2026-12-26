@@ -1,5 +1,7 @@
 // Update this file for each new release. Every page reads its links and hashes from here.
 export const REPO = 'https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot';
+// Counts visits without cookies. The numbers per day are on this address, after signing in.
+export const COUNTER = 'https://hotspot-bypass.goatcounter.com';
 
 export const release = {
   version: 'v6.2.0',

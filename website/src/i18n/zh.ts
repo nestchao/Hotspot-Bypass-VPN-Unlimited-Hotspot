@@ -211,7 +211,7 @@ const zh: Dict = {
       { q: '为什么主机的 NAT 类型是严格？', a: '运营商通常会拦截入站连接。下载和大多数游戏可以正常使用，但部分点对点联机游戏可能受影响。' },
     ],
   },
-  footer: { license: 'MIT 许可 · © 2026 nestchao', releases: '所有版本', issues: '问题反馈' },
+  footer: { license: 'MIT 许可 · © 2026 nestchao', releases: '所有版本', issues: '问题反馈', visit: '# 次访问', visits: '# 次访问', visitsHow: '由 GoatCounter 统计，不使用 Cookie' },
   notFound: { title: '页面不存在', body: '这个页面不存在，可能在网站改版时被移动了。', home: '返回首页' },
 };
 export default zh;

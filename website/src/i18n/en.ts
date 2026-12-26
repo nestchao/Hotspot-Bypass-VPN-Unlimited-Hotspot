@@ -209,7 +209,7 @@ const en = {
       { q: 'Why is my console\'s NAT type strict?', a: 'Mobile carriers often block incoming connections. Downloads and most games work, but some peer-to-peer games may not.' },
     ],
   },
-  footer: { license: 'MIT License · © 2026 nestchao', releases: 'Releases', issues: 'Issues' },
+  footer: { license: 'MIT License · © 2026 nestchao', releases: 'Releases', issues: 'Issues', visit: '# visit', visits: '# visits', visitsHow: 'Counted with GoatCounter, without cookies' },
   notFound: { title: 'Page not found', body: 'This page doesn\'t exist. It may have moved when the site was rebuilt.', home: 'Go to the home page' },
 };
 export default en;
