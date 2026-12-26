@@ -226,6 +226,10 @@ Bug reports, ideas and pull requests are welcome. When reporting a problem, incl
 
 Sharing your connection is legal in most countries, but your carrier's terms may forbid tethering. You're responsible for how you use this app.
 
+## 🔏 Code signing policy
+
+We plan to use free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). No Windows file is signed yet. Who approves signatures, and what the apps send: **[Code signing policy and privacy](CODE_SIGNING_POLICY.md)**
+
 ## 📄 License
 
 [MIT](LICENSE) © 2026 nestchao

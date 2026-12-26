@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Artifact configuration "programs" in SignPath: the app for both kinds of chip. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="amd64/Hotspot Bypass VPN.exe" product-name="Hotspot Bypass VPN" product-version="${version}" file-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="arm64/Hotspot Bypass VPN.exe" product-name="Hotspot Bypass VPN" product-version="${version}" file-version="${version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

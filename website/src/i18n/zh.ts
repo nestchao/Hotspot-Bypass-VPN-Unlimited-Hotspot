@@ -161,6 +161,7 @@ const zh: Dict = {
       title: 'Windows 弹出警告',
       p1: '<b>“Windows 已保护你的电脑”</b>：程序还没有数字签名，所以 Windows 不知道作者是谁。先用下方的 SHA-256 校验文件，再点击<b>更多信息</b>和<b>仍要运行</b>。',
       p2: '<b>“Trojan:Win32/Wacatac”</b>：6.2 之前的版本曾被误报（<a href="https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues/11">issue #11</a>）。6.2 是重新编写的程序，2026 年 12 月 26 日用 Defender 扫描没有发现问题。如果仍然看到，请不要关闭 Defender，<a href="https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues">告诉我们</a>版本号和完整的名称。',
+      p3: '<b><a href="https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/blob/master/CODE_SIGNING_POLICY.md">代码签名政策</a></b>：我们计划使用 <a href="https://about.signpath.io">SignPath.io</a> 的免费代码签名，证书由 <a href="https://signpath.org">SignPath Foundation</a> 提供。目前文件还没有签名。',
     },
     upgrade: { title: '从旧版本升级', items: [
       '从 v6.1.1 或更早版本升级时，直接覆盖安装新 APK，设置会保留。如果装过 v6.1.2，请先卸载一次，因为它使用了不同的签名密钥。',
@@ -211,7 +212,7 @@ const zh: Dict = {
       { q: '为什么主机的 NAT 类型是严格？', a: '运营商通常会拦截入站连接。下载和大多数游戏可以正常使用，但部分点对点联机游戏可能受影响。' },
     ],
   },
-  footer: { license: 'MIT 许可 · © 2026 nestchao', releases: '所有版本', issues: '问题反馈', visit: '# 次访问', visits: '# 次访问', visitsHow: '由 GoatCounter 统计，不使用 Cookie' },
+  footer: { license: 'MIT 许可 · © 2026 nestchao', releases: '所有版本', issues: '问题反馈', signing: '代码签名政策', visit: '# 次访问', visits: '# 次访问', visitsHow: '由 GoatCounter 统计，不使用 Cookie' },
   notFound: { title: '页面不存在', body: '这个页面不存在，可能在网站改版时被移动了。', home: '返回首页' },
 };
 export default zh;

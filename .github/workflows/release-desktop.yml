@@ -125,6 +125,12 @@ jobs:
   build-windows:
     name: Build Windows app (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
+    # Signing works on tags, once SignPath's values are in the repository's settings (see
+    # CODE_SIGNING_POLICY.md). Each of its two steps waits up to two hours for the approval on
+    # signpath.io. Without it the release stops, so that nothing goes out half signed.
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -154,6 +160,42 @@ jobs:
         run: |
           go vet ./...
           go test ./...
+      - name: Build the programs
+        id: version
+        if: matrix.packages
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '0.0.0' }}
+        run: |
+          echo "version=${VERSION#v}" >> "$GITHUB_OUTPUT"
+          packaging/build-windows.sh programs
+      - name: Hand over the programs for signing
+        id: programs
+        if: matrix.packages && vars.SIGNPATH_ORGANIZATION_ID != '' && github.ref_type == 'tag'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: unsigned-programs
+          path: |
+            desktop/build/amd64/Hotspot Bypass VPN.exe
+            desktop/build/arm64/Hotspot Bypass VPN.exe
+          if-no-files-found: error
+          retention-days: 3
+      - name: Sign the programs
+        if: matrix.packages && vars.SIGNPATH_ORGANIZATION_ID != '' && github.ref_type == 'tag'
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY }}
+          artifact-configuration-slug: programs
+          github-artifact-id: ${{ steps.programs.outputs.artifact-id }}
+          parameters: |
+            version: ${{ toJSON(steps.version.outputs.version) }}
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: desktop/build/signed/programs
+      - name: Take the signed programs
+        if: matrix.packages && vars.SIGNPATH_ORGANIZATION_ID != '' && github.ref_type == 'tag'
+        run: cp -r build/signed/programs/amd64 build/signed/programs/arm64 build/
       - name: Build portable packages and installer
         if: matrix.packages
         env:
@@ -161,11 +203,48 @@ jobs:
         run: |
           # Some images come without Inno Setup.
           if [ ! -x "$PROGRAMFILES (x86)/Inno Setup 6/ISCC.exe" ]; then choco install innosetup -y --no-progress; fi
-          packaging/build-windows.sh
+          packaging/build-windows.sh packages
       - name: Try the installer over the old app, over itself, and its removal
         if: matrix.packages
         shell: powershell
         run: ./dev/installer.ps1
+      - name: Hand over the installer for signing
+        id: installer
+        if: matrix.packages && vars.SIGNPATH_ORGANIZATION_ID != '' && github.ref_type == 'tag'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: unsigned-installer
+          path: |
+            desktop/build/windows/HotspotBypassVPNSetup.exe
+          if-no-files-found: error
+          retention-days: 3
+      - name: Sign the installer
+        if: matrix.packages && vars.SIGNPATH_ORGANIZATION_ID != '' && github.ref_type == 'tag'
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY }}
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.installer.outputs.artifact-id }}
+          parameters: |
+            version: ${{ toJSON(steps.version.outputs.version) }}
+          wait-for-completion-timeout-in-seconds: 7200
+          output-artifact-directory: desktop/build/signed/installer
+      - name: Take the signed installer and check all signatures
+        if: matrix.packages && vars.SIGNPATH_ORGANIZATION_ID != '' && github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          Copy-Item build/signed/installer/HotspotBypassVPNSetup.exe build/windows/ -Force
+          foreach ($zip in Get-ChildItem build/windows/*.zip) { Expand-Archive $zip "$env:RUNNER_TEMP/signed-check/$($zip.BaseName)" }
+          $programs = @(Get-ChildItem "$env:RUNNER_TEMP/signed-check" -Recurse -Filter *.exe) + (Get-Item build/windows/HotspotBypassVPNSetup.exe)
+          if ($programs.Count -ne 3) { throw "3 programs expected, $($programs.Count) found" }
+          foreach ($program in $programs) {
+            $signature = Get-AuthenticodeSignature $program.FullName
+            "$($program.Name): $($signature.Status), $($signature.SignerCertificate.Subject)"
+            if ($signature.Status -ne 'Valid') { throw "$($program.FullName) has no valid signature" }
+          }
       - name: Check the packages
         if: matrix.packages
         shell: pwsh
@@ -278,9 +357,9 @@ jobs:
           find artifacts -type f
           cp "$(find artifacts -name Hotspot-Bypass-VPN.apk | head -n1)" release/Hotspot-Bypass-VPN.apk
           cp "$(find artifacts -name Hotspot-Bypass-VPN-arm64.apk | head -n1)" release/Hotspot-Bypass-VPN-arm64.apk
-          cp "$(find artifacts -name HotspotBypassVPNSetup.exe | head -n1)" release/HotspotBypassVPNSetup.exe
-          cp "$(find artifacts -name Hotspot_Bypass_VPN_Windows.zip | head -n1)" release/Hotspot_Bypass_VPN_Windows.zip
-          cp "$(find artifacts -name Hotspot_Bypass_VPN_Windows_ARM64.zip | head -n1)" release/Hotspot_Bypass_VPN_Windows_ARM64.zip
+          cp artifacts/windows-packages/HotspotBypassVPNSetup.exe release/HotspotBypassVPNSetup.exe
+          cp artifacts/windows-packages/Hotspot_Bypass_VPN_Windows.zip release/Hotspot_Bypass_VPN_Windows.zip
+          cp artifacts/windows-packages/Hotspot_Bypass_VPN_Windows_ARM64.zip release/Hotspot_Bypass_VPN_Windows_ARM64.zip
           find artifacts -name 'Hotspot_Bypass_VPN_Linux-*.AppImage' -exec cp {} release/ \;
           find artifacts -name 'Hotspot_Bypass_VPN_Linux_*.deb' -exec cp {} release/ \;
           (cd release && sha256sum Hotspot-Bypass-VPN.apk Hotspot-Bypass-VPN-arm64.apk HotspotBypassVPNSetup.exe Hotspot_Bypass_VPN_Windows.zip Hotspot_Bypass_VPN_Windows_ARM64.zip Hotspot_Bypass_VPN_Linux-*.AppImage Hotspot_Bypass_VPN_Linux_*.deb > SHA256SUMS.txt)

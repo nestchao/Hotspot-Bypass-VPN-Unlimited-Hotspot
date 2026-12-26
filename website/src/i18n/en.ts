@@ -159,6 +159,7 @@ const en = {
       title: 'Windows shows a warning',
       p1: '<b>"Windows protected your PC"</b>: the app has no digital signature yet, so Windows doesn\'t know who made it. Check the SHA-256 hash below, then click <b>More info</b> and <b>Run anyway</b>.',
       p2: '<b>"Trojan:Win32/Wacatac"</b>: versions before 6.2 were flagged by mistake (<a href="https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues/11">issue #11</a>). Version 6.2 is a new program, and Defender found nothing in it on 26 December 2026. If you still see this, don\'t turn Defender off: <a href="https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues">tell us</a> the version and the exact name.',
+      p3: '<b><a href="https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/blob/master/CODE_SIGNING_POLICY.md">Code signing policy</a></b>: we plan to use free code signing by <a href="https://about.signpath.io">SignPath.io</a>, with a certificate by <a href="https://signpath.org">SignPath Foundation</a>. No file is signed yet.',
     },
     upgrade: { title: 'Upgrading from an older version', items: [
       'From v6.1.1 or earlier, install the new APK over the old app and your settings are kept. If you installed v6.1.2, uninstall it once first, because it was signed with a different key.',
@@ -209,7 +210,7 @@ const en = {
       { q: 'Why is my console\'s NAT type strict?', a: 'Mobile carriers often block incoming connections. Downloads and most games work, but some peer-to-peer games may not.' },
     ],
   },
-  footer: { license: 'MIT License · © 2026 nestchao', releases: 'Releases', issues: 'Issues', visit: '# visit', visits: '# visits', visitsHow: 'Counted with GoatCounter, without cookies' },
+  footer: { license: 'MIT License · © 2026 nestchao', releases: 'Releases', issues: 'Issues', signing: 'Code signing policy', visit: '# visit', visits: '# visits', visitsHow: 'Counted with GoatCounter, without cookies' },
   notFound: { title: 'Page not found', body: 'This page doesn\'t exist. It may have moved when the site was rebuilt.', home: 'Go to the home page' },
 };
 export default en;
