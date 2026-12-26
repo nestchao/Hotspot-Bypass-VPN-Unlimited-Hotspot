@@ -1,0 +1,27 @@
+Hotspot Bypass VPN shares your phone's mobile data with phones, tablets, laptops and consoles. It does not use Android's hotspot. The phone opens a Wi-Fi Direct network with a SOCKS5 proxy, so what the other devices send leaves the phone as its own traffic.
+
+<b>How to use it</b>
+<ol>
+<li>On the phone with mobile data, tap START SERVICE.</li>
+<li>On the other device, join the Wi-Fi the phone shows. A QR code does it in one scan.</li>
+<li>Open this app there and tap START VPN. Every app on that device is now online.</li>
+</ol>
+
+<b>What you get</b>
+<ul>
+<li>Works for games and voice chat too (UDP)</li>
+<li>Several devices at once, listed by name</li>
+<li>A dashboard with delay, speed and data used</li>
+<li>Keeps sharing with the screen off</li>
+<li>A video guide inside the app</li>
+<li>No root, no account, no ads, no tracking</li>
+</ul>
+
+<b>Good to know</b>
+<ul>
+<li>This is not a VPN that hides you on the internet. There is no server: the VPN only leads to your other phone.</li>
+<li>Shared data counts as normal phone data, so your plan's limits still apply. Providers detect tethering in different ways, so it may not help with yours. Please check what your contract allows.</li>
+<li>Both phones need Android 7.0 or newer. The phone that shares needs Wi-Fi Direct.</li>
+<li>Android asks for the location permission because it is needed for Wi-Fi Direct. The app does not read or save your location.</li>
+<li>Laptops use the free companion app for Windows and Linux from the project's website. A console or TV joins through a Windows laptop.</li>
+</ul>
