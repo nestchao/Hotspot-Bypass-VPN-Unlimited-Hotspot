@@ -1,0 +1,4 @@
+First version on F-Droid.
+
+• The VPN engine is built from source
+• New versions come from F-Droid, so the app does not ask GitHub about them

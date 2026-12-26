@@ -67,8 +67,6 @@ jobs:
       - name: Run unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
       - name: Build APK
-        env:
-          APP_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: ./gradlew --no-daemon assembleRelease -PperPhoneType
       - name: Show the signing key
         env:
@@ -103,7 +101,7 @@ jobs:
           head -n1 "$RUNNER_TEMP/badging.txt"
           # The app compares its own version with the newest release to tell about updates.
           if [[ "$GITHUB_REF" == refs/tags/v* ]] && ! grep -qF "versionName='${GITHUB_REF_NAME#v}'" "$RUNNER_TEMP/badging.txt"; then
-            echo "::error::The APK does not have the version of the tag"
+            echo "::error::The APK does not have the version of the tag. Change app/version.properties."
             exit 1
           fi
           if grep -q '^application-debuggable' "$RUNNER_TEMP/badging.txt"; then
@@ -121,6 +119,34 @@ jobs:
           name: android-apk
           path: dist/Hotspot-Bypass-VPN*.apk
           if-no-files-found: error
+
+  build-fdroid:
+    name: Build the F-Droid version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '21' # as on F-Droid's computers
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: '1.27.x'
+          cache-dependency-path: engine/go.sum
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+      - name: Build the VPN engine from its source
+        run: |
+          # F-Droid deletes the ready-made engine, so this build must not need it.
+          rm app/libs/tun2socks-*.aar
+          sh engine/build.sh
+      - name: Build APK
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon -Pfdroid assembleRelease
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -n1)aapt2"
+          "$aapt2" dump badging app/build/outputs/apk/release/app-release-unsigned.apk | grep '^package'
 
   build-windows:
     name: Build Windows app (${{ matrix.arch }})
@@ -339,7 +365,7 @@ jobs:
   publish:
     name: Publish GitHub release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build-android, build-windows, build-linux]
+    needs: [build-android, build-fdroid, build-windows, build-linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -542,7 +542,7 @@ private fun SettingsScreen(ui: Ui, act: Actions) {
     }
 
     AppCard {
-        Item("Version ${ui.version}", if (ui.newer != null) "Version ${ui.newer} is here" else "The app tells you when there is a new one. It asks GitHub once a day.") {
+        Item("Version ${ui.version}", if (ui.newer != null) "Version ${ui.newer} is here" else if (BuildConfig.FDROID) "F-Droid tells you when there is a new one." else "The app tells you when there is a new one. It asks GitHub once a day.") {
             if (ui.newer != null) LinkButton("Download", icon = Pic.down, onClick = act::download)
         }
     }

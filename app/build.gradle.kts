@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -9,20 +11,28 @@ plugins {
 // both build types use this computer's own debug key.
 val projectKeystore: String? = System.getenv("ANDROID_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
 
-// A release gets its number from its tag: the app compares it with the newest release on GitHub.
-val appVersion: String = System.getenv("APP_VERSION")?.removePrefix("v")?.takeIf { it.isNotBlank() } ?: "6.2.0"
+// The app compares its own version with the newest release on GitHub.
+val versionFile = Properties().apply { file("version.properties").inputStream().use(::load) }
+val appVersion: String = versionFile.getProperty("versionName")
+val appCode: Int = versionFile.getProperty("versionCode").toInt()
+
+// -Pfdroid builds the version for F-Droid: an ID of its own, the VPN engine built by engine/build.sh,
+// no question to GitHub about new versions, and no signature, because F-Droid signs it.
+val fdroid = project.hasProperty("fdroid")
 
 android {
     namespace = "com.example.hotspot_bypass_vpn"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.example.hotspot_bypass_vpn"
+        applicationId = if (fdroid) "io.github.nestchao.hotspotbypass" else "com.example.hotspot_bypass_vpn"
         minSdk = 24
         targetSdk = 35
         // 6.1.3 becomes 60103. Android only installs an update when this did not go down.
-        versionCode = appVersion.substringBefore('-').split('.').let { (major, minor, patch) -> major.toInt() * 10_000 + minor.toInt() * 100 + patch.toInt() }
+        versionCode = appCode
+        require(appCode == appVersion.split('.').let { (major, minor, patch) -> major.toInt() * 10_000 + minor.toInt() * 100 + patch.toInt() }) { "version.properties: the name and the code do not match" }
         versionName = appVersion
+        buildConfigField("boolean", "FDROID", "$fdroid")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -52,7 +62,7 @@ android {
         }
         release {
             // The published APK is this build: unlike a debug build it is not debuggable.
-            signingConfig = signingConfigs.getByName(if (projectKeystore != null) "project" else "debug")
+            signingConfig = if (fdroid) null else signingConfigs.getByName(if (projectKeystore != null) "project" else "debug")
             // Leaves out code and pictures that nothing uses, most of them from the libraries.
             isMinifyEnabled = true
             isShrinkResources = true
@@ -74,6 +84,13 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+
+    // A list of the libraries that only Google can read.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     // The VPN engine is 12 MB for each processor type. Compressed, the download is less than half as big.
@@ -108,8 +125,8 @@ dependencies {
     // OkHttp for SOCKS proxy support
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
-    // Local AAR library - tun2socks
-    implementation(files("libs/tun2socks-1.0.4.aar"))
+    // The VPN engine, tun2socks
+    implementation(files(if (fdroid) "libs/engine.aar" else "libs/tun2socks-1.0.4.aar"))
 
     val composeBom = platform("androidx.compose:compose-bom:2024.02.00")
     implementation(composeBom)

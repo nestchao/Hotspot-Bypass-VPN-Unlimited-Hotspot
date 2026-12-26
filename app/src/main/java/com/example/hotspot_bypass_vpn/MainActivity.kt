@@ -192,7 +192,7 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
 
     /** Asks at most once a day. Without internet it stays quiet and asks again when the app is opened. */
     private fun lookForUpdate() {
-        if (askingForUpdate || !updates.isDue) return
+        if (BuildConfig.FDROID || askingForUpdate || !updates.isDue) return
         askingForUpdate = true
         // This app does not use its own VPN, so on the other phone's Wi-Fi it asks through that phone.
         val port = clientPort.value.toIntOrNull()?.takeIf { it in 1..65535 } ?: 8080

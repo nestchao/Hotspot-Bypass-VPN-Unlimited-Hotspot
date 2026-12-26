@@ -209,7 +209,8 @@ The moving pictures above come from `user-guide/make.sh` (the guides) and `node 
 | Windows app | Go and Wails (one program), Wintun + tun2socks virtual adapter, checks the connection every 1–10 s |
 | Linux app | The same program, kernel TUN device (`hbvpn0`) + tun2socks, root setup through a pkexec helper; systemd-resolved for DNS |
 | Console sharing | Windows Internet Connection Sharing to Mobile Hotspot or a chosen Ethernet adapter; previous sharing settings are restored on stop |
-| **Updates** | Once a day the apps ask GitHub for the name of the newest release. Nothing about you or your device is sent, and nothing installs by itself |
+| **Updates** | Once a day the apps ask GitHub for the name of the newest release. Nothing about you or your device is sent, and nothing installs by itself. The F-Droid version does not ask |
+| F-Droid version | `sh engine/build.sh`, then `./gradlew -Pfdroid assembleRelease`. It has its own app ID and builds the VPN engine from source. The store texts and pictures are in `fastlane/` |
 
 </details>
 

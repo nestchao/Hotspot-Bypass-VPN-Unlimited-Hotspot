@@ -1,1 +1,3 @@
 /build
+/libs/engine*.jar
+/libs/engine.aar
