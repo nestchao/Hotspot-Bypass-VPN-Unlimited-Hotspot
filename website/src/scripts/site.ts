@@ -149,12 +149,15 @@ if (search) {
 }
 
 /* ---------- header: scroll progress + shadow ---------- */
-const top = $('.top'), prog = $('#progress');
+// The line under the header is redrawn on every step, which slows scrolling on phones: only computers get it.
+const top = $('.top'), prog = matchMedia('(hover: hover)').matches ? $('#progress') : null;
 let ticking = false;
 function onScroll() {
   ticking = false;
-  const h = root.scrollHeight - innerHeight;
-  prog?.style.setProperty('--p', String(h > 0 ? Math.min(1, scrollY / h) : 0));
+  if (prog) {
+    const h = root.scrollHeight - innerHeight;
+    prog.style.setProperty('--p', String(h > 0 ? Math.min(1, scrollY / h) : 0));
+  }
   top?.classList.toggle('scrolled', scrollY > 8);
 }
 addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });

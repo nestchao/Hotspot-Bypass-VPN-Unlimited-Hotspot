@@ -49,7 +49,7 @@ if (story) {
     if (forward) {
       const box = story!.getBoundingClientRect(), r = (from ?? q('.space')).getBoundingClientRect();
       burst.style.left = `${r.left + r.width / 2 - box.left}px`; burst.style.top = `${r.top + r.height / 2 - box.top}px`;
-      [...burst.children].forEach((ring, i) => ring.animate([{ transform: 'scale(0)', opacity: 0.9 }, { transform: 'scale(1)', opacity: 0 }], { duration: 1100, delay: i * 140, easing: 'cubic-bezier(.1,.6,.3,1)' }));
+      [...burst.children].forEach((ring, i) => ring.animate([{ transform: 'scale(0)', opacity: 0.9 }, { transform: 'scale(4)', opacity: 0 }], { duration: 1100, delay: i * 140, easing: 'cubic-bezier(.1,.6,.3,1)' }));
     }
   }
 

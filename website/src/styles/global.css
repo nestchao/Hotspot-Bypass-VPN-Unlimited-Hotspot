@@ -95,6 +95,7 @@ section { padding-block: clamp(64px, 10vw, 120px); }
 
 /* header */
 .top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: 1px solid var(--line-soft); }
+@media (hover: none) { .progress { display: none; } .top { background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; } } /* blurring the page behind it slows scrolling on phones */
 .top .wrap { display: flex; align-items: center; gap: 16px; height: 66px; }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--fg); text-decoration: none; font: 800 1rem/1 var(--font-display); letter-spacing: -.02em; white-space: nowrap; }
 .brand svg { width: 32px; height: 32px; flex: none; }
