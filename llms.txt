@@ -1,0 +1,90 @@
+# Hotspot Bypass VPN
+
+> Use your phone's unlimited data on laptops, phones, PS5, Xbox, Switch and TV without the hotspot limit. Free, open source, no root. Android, Windows, Linux.
+
+Current version: v6.2.1. Price: free. License: MIT. Source code: https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot
+
+How it works: The phone with mobile data opens a Wi-Fi Direct network and a local SOCKS5 proxy. Android phones, Windows PCs and Linux laptops join that Wi-Fi and turn on the VPN in the app, so all their traffic leaves through the phone. A PS5, Xbox, Switch or TV can't run the app; it connects to a Windows laptop's hotspot or Ethernet cable instead.
+
+## Pages
+
+- [Setup guide](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/guide/): Step-by-step setup for the host phone, Android phones, Windows and Linux laptops, and PS5, Xbox, Switch or TV.
+- [Download](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/download/): Download the Android APK, the Windows installer or portable ZIP, and the Linux AppImage or .deb. SHA-256 hashes and changelog included.
+- [FAQ](https://nestchao.github.io/Hotspot-Bypass-VPN-Unlimited-Hotspot/faq/): Answers about root, carriers, speed, gaming, Windows, Linux and consoles.
+
+## Set up
+
+### Host phone
+
+1. Install the app. Download the APK and open it. If Android asks, allow Install unknown apps.
+2. Pick a Wi-Fi band. Open the Share (Host) tab. Choose 5 GHz for gaming (lower lag) or 2.4 GHz if devices are far away.
+3. Start the service. Tap START SERVICE. Allow location, notifications and ignore battery optimization, so the service keeps running with the screen off.
+4. Note the connection details. The host screen shows these values and your phone's own password. Tap the copy button next to one to copy it:
+
+### Android phone
+
+1. Join the host's Wi-Fi. Tap Show QR code on the host phone and scan it with this phone's camera. Or connect to DIRECT-HotspotBypass in Wi-Fi settings with the password shown in the host phone's app.
+2. Enter the host address. Open the Connect (Client) tab. Enter host IP 192.168.49.1 and port 8080.
+3. Start the VPN. Tap START VPN and accept Android's VPN request. A key icon in the status bar means you're connected.
+
+### Windows laptop
+
+1. Install the laptop app. Run the installer, or fully extract the portable ZIP before running it.
+2. Type the Wi-Fi name and password. Open Hotspot Bypass VPN and click Yes when Windows asks. Type the Wi-Fi name and password that the host phone shows. The app remembers them.
+3. Click Connect. Click Connect. The app joins the phone's Wi-Fi and starts the VPN by itself, in a few seconds. Wait for You're online.
+
+### Linux laptop
+
+1. Install the laptop app. Install the .deb, which brings everything it needs. Or download the AppImage and make it executable (chmod +x). On Ubuntu 24.04+ without libfuse2, run the AppImage with --appimage-extract-and-run.
+2. Type the Wi-Fi name and password. Open Hotspot Bypass VPN and type the Wi-Fi name and password that the host phone shows. NetworkManager remembers them.
+3. Click Connect. Click Connect and enter your password when the system asks. The app joins the phone's Wi-Fi and starts the VPN by itself. Wait for You're online.
+
+### Console / TV
+
+1. Start sharing on the laptop. Once the app shows You're online, open Share, pick Wi-Fi hotspot or Network cable, and click Start sharing. For a cable, plug it in first.
+2. Connect the console. Join the hotspot name and password shown in the app, or plug in the cable. Set IP and DNS to Automatic and the proxy to Off.
+3. Run the connection test. Run the console's network test, then try a download and an online game.
+
+## Questions
+
+**How do I use my phone's unlimited data on a laptop?** Install the app on the Android phone and tap START SERVICE. On the laptop, install the Windows or Linux app, type the Wi-Fi name and password from the phone, and click Connect. Everything on the laptop then uses your phone data, not the hotspot allowance.
+
+**How do I connect a PS5, Xbox or Switch to my phone's data?** Connect a Windows laptop to the phone with the app, then open Share and click Start sharing. Join the laptop's Wi-Fi on the console, or plug in an Ethernet cable.
+
+**How is this different from a normal hotspot?** A normal hotspot uses Android's built-in tethering, which carriers can detect and throttle. This app uses a Wi-Fi Direct link and sends traffic through a proxy on the phone, so to the carrier it looks like the phone's own traffic.
+
+**Do I need root?** No. Neither the host nor the client phone needs root.
+
+**Will it work with my carrier?** It works for most people, but we can't promise every carrier in every country. Detection methods differ.
+
+**Is it legal?** Sharing your connection is legal in most countries, but your carrier's terms may forbid tethering. Check them before you use it.
+
+**Why does it need location permission?** Android requires it for Wi-Fi Direct. The app never reads your GPS location.
+
+**The service stops when I lock the screen** Grant Ignore battery optimization, add the app to the Auto-start or Protected apps list, and lock it in recent apps.
+
+**Connected, but pages won't load** Set Private DNS on the client phone to Off or Automatic. If that doesn't help, check the host still shows Sharing is on, then reconnect the VPN.
+
+**Can one phone be host and client at once?** No. The app runs one mode at a time and warns you if you try to switch while one is active.
+
+**How far apart can the devices be?** Usually 30–50 m with a clear line of sight. Walls shorten the range.
+
+**How fast is it?** Usually 10–40 Mbps, depending on the phone's signal, the distance between devices and the band. 5 GHz is faster, 2.4 GHz reaches further.
+
+**Is it good for gaming?** Yes. UDP traffic is supported, and it typically adds 30–60 ms on top of the phone's own ping. Use 5 GHz and keep the devices close.
+
+**Does streaming work?** Yes. Netflix, YouTube and other streaming services work normally.
+
+**Why does Windows need administrator rights?** It creates a virtual network adapter and changes the routing table. Every VPN app on Windows needs this.
+
+**Can I use a desktop PC?** Yes, if it has Wi-Fi. A desktop without Wi-Fi can use a USB Wi-Fi adapter.
+
+**Does it work on Mac?** The laptop app supports Windows and Linux. A Mac can join the network a Windows laptop shares, or set a manual SOCKS5 proxy to 192.168.49.1:8080 for browsing.
+
+**Does it work on Linux?** Yes. Download the AppImage or .deb for x86_64 or ARM64. It needs pkexec and iproute2, which the .deb installs for you. The window never runs as root; network setup goes through a polkit-authorized helper.
+
+**Can my PS5 connect straight to the phone?** No. A PS5 can't run the app or use a SOCKS5 proxy, so it goes through a Windows laptop. That adds about 5–15 ms.
+
+**Does the laptop need a second Wi-Fi adapter?** Many laptops can stay on the VPN and run a hotspot on one adapter. If yours can't, use a cheap USB Wi-Fi adapter for the hotspot, or an Ethernet cable.
+
+**Why is my console's NAT type strict?** Mobile carriers often block incoming connections. Downloads and most games work, but some peer-to-peer games may not.
