@@ -5,7 +5,7 @@
 .story .wrap { position: relative; height: 100%; pointer-events: none; }
 .space, .cam, .rush, .world { position: absolute; }
 .space { inset: 0; perspective: 1900px; perspective-origin: 67% 46%; }
-.cam { left: 67%; top: 50%; transform-style: preserve-3d; transform: scale3d(var(--fit, .8), var(--fit, .8), var(--fit, .8)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .5s cubic-bezier(.2,.7,.2,1); }
+.cam { left: 67%; top: 50%; transform-style: preserve-3d; --s: calc(var(--fit, .8) / var(--zoom, 1)); transform: scale3d(var(--s), var(--s), var(--s)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .5s cubic-bezier(.2,.7,.2,1); }
 .rush, .world, .thing, .thing .body, .base, .lid, .panel3, .box, .beam { transform-style: preserve-3d; }
 .world * { box-sizing: border-box; }
 .ready .world { transition: transform 1.7s cubic-bezier(.6,.02,.15,1); }
@@ -19,10 +19,11 @@
   repeating-radial-gradient(circle at 850px 1250px, #ffffff1c 0 2px, transparent 2px 90px), radial-gradient(circle at 50% 50%, #ffffff26, transparent 62%); -webkit-mask: radial-gradient(closest-side, #000 30%, transparent); mask: radial-gradient(closest-side, #000 30%, transparent); }
 .star { width: var(--r); height: var(--r); border-radius: 50%; background: #cfe0ff; opacity: .55; transform: translate3d(var(--x), var(--y), var(--z)); }
 .rings { transform: translateY(-4px) rotateX(90deg); transform-style: preserve-3d; }
-.rings i { width: 2600px; height: 2600px; left: -1300px; top: -1300px; border-radius: 50%; border: 26px solid #ffe2a6; opacity: 0; }
+/* drawn small and scaled up: at full size these circles alone took a phone down to 10 frames per second */
+.rings i { width: 520px; height: 520px; left: -260px; top: -260px; border-radius: 50%; border: 5px solid #ffe2a6; opacity: 0; will-change: transform, opacity; }
 .past-1 .rings i { animation: ripple 4.2s linear infinite; }
 .rings i:nth-child(2) { animation-delay: 1.4s !important; } .rings i:nth-child(3) { animation-delay: 2.8s !important; }
-@keyframes ripple { from { transform: scale(.06); opacity: .95; } to { transform: scale(1); opacity: 0; } }
+@keyframes ripple { from { transform: scale(.3); opacity: .95; } to { transform: scale(5); opacity: 0; } }
 
 /* data on its way: a line on the floor with balls that run along it */
 .beam { left: 0; top: -40px; height: 12px; transform-origin: 0 50%; opacity: 0; transition: opacity .6s .7s; }
@@ -146,7 +147,7 @@ html[lang="zh-CN"] .story :is(h1, h2) { letter-spacing: 0; line-height: 1.2; }
 .past-1 li:nth-child(2)::before, .past-2 li:nth-child(3)::before, .past-3 li:nth-child(4)::before, .past-4 li:nth-child(5)::before, .past-5 li:nth-child(6)::before { background-size: 100% 100%; }
 .past-1 li:nth-child(-n+2) i, .past-2 li:nth-child(-n+3) i, .past-3 li:nth-child(-n+4) i, .past-4 li:nth-child(-n+5) i, .past-5 li i { background: #fff; color: #1d56d8; }
 .story .stops [aria-current] { color: #fff; } .story .stops [aria-current] i { background: var(--sun); color: #1c1b1f; transform: scale(1.12); }
-.burst { position: absolute; pointer-events: none; } .burst i { position: absolute; width: 1800px; height: 1800px; left: -900px; top: -900px; border-radius: 50%; border: 70px solid #ffe2a6; opacity: 0; }
+.burst { position: absolute; pointer-events: none; } .burst i { position: absolute; width: 450px; height: 450px; left: -225px; top: -225px; border-radius: 50%; border: 17px solid #ffe2a6; opacity: 0; }
 
 @media (max-width: 900px) and (orientation: portrait) {
   .story { min-height: 540px; }
@@ -164,6 +165,27 @@ html[lang="zh-CN"] .story :is(h1, h2) { letter-spacing: 0; line-height: 1.2; }
   .story { min-height: 290px; } .says { bottom: 56px; } .say { gap: 8px; } .say p { font-size: .95rem; } .big { min-height: 44px; padding: 0 16px; font-size: 1rem; } .quiet { min-height: 40px; font-size: .92rem; }
   .stops { bottom: 8px; } .stops button span { display: none; } .stops i { width: 34px; height: 34px; } .stops li + li::before { top: 15px; }
 }
+/* Phones and tablets draw a lighter scene. Every rounded layer behind a device costs a drawing pass of its own
+   (29 passes a frame on a Redmi Pad, 8 like this), so a metal rim replaces them; devices that are not in the
+   scene are not drawn, and the picture on the TV stands still. */
+@media (hover: none), (max-width: 900px) and (orientation: portrait) {
+  .star:nth-of-type(n+13), .story:not(.past-1) .guest, .story:not(.past-2) .lap, .story:not(.past-3) .tv { display: none; }
+  .story:not(.past-1) .rings, .story:not(.past-2) .to-phone, .story:not(.past-3) .to-laptop, .story:not(.past-4) .to-tv, .past-5 .beam { visibility: hidden; }
+  .past-3:not(.past-5) .guest, .past-4:not(.past-5) .host { visibility: hidden; transition: transform 1.7s cubic-bezier(.6,.02,.15,1), opacity .5s, visibility 0s .5s; }
+  .past-3 .to-phone, .past-4 .to-laptop { visibility: hidden; }
+  .story .car, .story .dash { animation: none !important; }
+  .story .edge, .past-3 .rings { display: none; }
+  .ph .glass, .lap .lid .glass, .panel3 .glass { box-shadow: 0 0 0 5px #9fb3dc; }
+  .floor { background: radial-gradient(closest-side, #ffffff26, transparent); -webkit-mask: none; mask: none; }
+  .tv > :not(.shade) { transition-property: transform; } .beam { transition-property: none; }
+}
+/* The browser keeps every surface of the scene at its full size times the sharpness of the screen, which is more than
+   a phone can hold: whole devices and even the words stayed blank. Laid out small and scaled up, it fits. */
+@supports (zoom: .4) {
+  @media (hover: none), (max-width: 900px) and (orientation: portrait) { .cam { --zoom: .6; } .rush { zoom: .6; } }
+  @media (hover: none) and (min-resolution: 2dppx), (max-width: 900px) and (orientation: portrait) and (min-resolution: 2dppx) { .cam { --zoom: .4; } .rush { zoom: .4; } }
+}
+.rest .space { visibility: hidden; }
 .rest *, .rest *::before { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: no-preference) {
   .ready[data-scene="0"] .host { animation: hover 5s ease-in-out infinite; }
@@ -174,4 +196,4 @@ html[lang="zh-CN"] .story :is(h1, h2) { letter-spacing: 0; line-height: 1.2; }
 @keyframes press { 50% { box-shadow: 0 0 0 9px #ffc24b; } }
 @keyframes steer { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(110px); } }
 @keyframes road { to { stroke-dashoffset: -86; } }
-@media (prefers-reduced-motion: reduce) { .story *, .story *::before { transition: none !important; animation: none !important; } .past-1 .rings i:nth-child(1) { opacity: .5; transform: scale(.5); } }
+@media (prefers-reduced-motion: reduce) { .story *, .story *::before { transition: none !important; animation: none !important; } .past-1 .rings i:nth-child(1) { opacity: .5; transform: scale(2.5); } }
