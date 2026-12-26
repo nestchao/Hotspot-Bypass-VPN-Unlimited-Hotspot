@@ -22,4 +22,4 @@ for second in $(seq 40); do
   if [ "$size" -gt 20000 ] && pgrep -f WebKitWebProcess.bin >/dev/null; then echo "the window is there after $second s"; exit 0; fi
   kill -0 $app 2>/dev/null || break
 done
-echo "the window did not appear (picture: $size bytes)"; cat /tmp/app.log; exit 1
+echo "the window did not appear (picture: $size bytes)"; head -40 /tmp/app.log; exit 1

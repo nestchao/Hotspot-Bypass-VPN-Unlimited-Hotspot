@@ -24,7 +24,9 @@ for part in app audioconvert audiofx audioresample autodetect coreelements matro
   if [ -f "$file" ]; then cp "$file" "$usr/lib/$triplet/gstreamer-1.0/"; fi # their names differ between versions
 done
 
-find "$own/$2" "$usr/lib/$triplet" -type f -exec ldd {} + | awk '$2 == "=>" { print $1, $3 }' | sort -u | while read -r name file; do
+# GTK opens libGLESv2 only while running, so ldd does not know about it, and not every computer has it.
+{ find "$own/$2" "$usr/lib/$triplet" -type f -exec ldd {} + | awk '$2 == "=>" { print $1, $3 }'
+  echo "libGLESv2.so.2 $system/libGLESv2.so.2"; } | sort -u | while read -r name file; do
   case $leave in *" $name "*) continue ;; esac
   [ -f "$file" ] || { echo "missing: $name" >&2; exit 1; }
   cp -L "$file" "$own/lib/$name"
