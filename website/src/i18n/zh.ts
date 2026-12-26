@@ -112,7 +112,7 @@ const zh: Dict = {
         ],
       },
       linux: {
-        who: '适用于带 Wi-Fi 的 <b>Linux</b> 电脑（Ubuntu 22.04+ / Debian 12+）。AppImage 需要 WebKitGTK 4.1 和 pkexec。',
+        who: '适用于带 Wi-Fi 的 <b>Linux</b> 电脑（Ubuntu 22.04+ / Debian 12+）。AppImage 需要 pkexec。',
         steps: [
           { title: '安装电脑版程序', body: '安装 .deb，它会自动装好所需组件。也可以下载 AppImage 并赋予执行权限（<code>chmod +x</code>）。Ubuntu 24.04 及以上如果没有 libfuse2，可用 <code>--appimage-extract-and-run</code> 运行 AppImage。' },
           { title: '输入 Wi-Fi 名称和密码', body: '打开 <b>Hotspot Bypass VPN</b>，输入主机手机上显示的 Wi-Fi 名称和密码，NetworkManager 会记住它们。' },
@@ -120,7 +120,7 @@ const zh: Dict = {
         ],
         tip: '网络配置由一个小型 root 助手完成，主程序不会以 root 运行。.deb 会记住授权几分钟，AppImage 可能每次都会询问。',
         trouble: [
-          ['AppImage 无法启动', '请安装 <code>libwebkit2gtk-4.1-0</code>，Ubuntu 24.04 及以上还需要 <code>libfuse2</code>。也可以改用 .deb。'],
+          ['AppImage 无法启动', '请使用 6.2.1 或更新的版本；如果缺少 <code>fuse3</code>，请先安装。也可以改用 .deb。'],
           ['已连接但打不开网页', '点 Disconnect，再点 Connect。如果仍无法解析域名，确认 systemd-resolved 正在运行。'],
           ['没有弹出授权窗口', '安装 <code>pkexec</code>（policykit-1），或在精简桌面上启动 polkit 认证代理。'],
           ['连不上手机的 Wi-Fi', '部分无线网卡和驱动无法加入 Wi-Fi Direct 网络。可以换一个网卡，或在该设备上改用 Android App。如果没有 NetworkManager，请先自己连上 Wi-Fi，再点 Connect。'],
@@ -152,7 +152,7 @@ const zh: Dict = {
       installer: { kind: 'Windows', title: 'Windows 安装包', reqs: ['Windows 10 / 11（64 位）', '需要管理员权限', '含开始菜单快捷方式'], btn: '下载安装包' },
       zip: { kind: 'Windows 便携版', title: '便携版 ZIP', reqs: ['无需安装', '先完整解压再运行', '可放在 U 盘里使用'], btn: '下载 ZIP' },
       zipArm64: { kind: 'Windows ARM64', title: 'ARM64 便携版', reqs: ['Windows 11 ARM64', '骁龙 X 等设备', '先完整解压再运行'], btn: '下载 ARM64 ZIP' },
-      appimage: { kind: 'Linux', title: 'AppImage', reqs: ['x86_64 或 ARM64', '无需安装，chmod +x 即可运行', '需要 WebKitGTK 4.1 和 pkexec'], btn: '下载 AppImage' },
+      appimage: { kind: 'Linux', title: 'AppImage', reqs: ['x86_64 或 ARM64', '无需安装，chmod +x 即可运行', '需要 pkexec'], btn: '下载 AppImage' },
       deb: { kind: 'Linux · Debian/Ubuntu', title: '.deb 安装包', reqs: ['amd64 或 arm64', 'Ubuntu 22.04+ / Debian 12+', '含菜单项和 polkit 策略'], btn: '下载 .deb' },
     },
     hashTitle: '校验文件（SHA-256）',
@@ -206,7 +206,7 @@ const zh: Dict = {
       { q: '为什么 Windows 需要管理员权限？', a: '客户端要创建虚拟网卡并修改路由表，Windows 上所有 VPN 软件都需要这样做。' },
       { q: '台式电脑能用吗？', a: '可以，只要有 Wi-Fi。没有 Wi-Fi 的台式机可以用 USB 无线网卡。' },
       { q: '支持 Mac 吗？', a: '电脑版程序支持 Windows 和 Linux。Mac 可以连接 Windows 电脑共享出来的网络，或者手动设置 SOCKS5 代理 <code>192.168.49.1:8080</code> 用于浏览网页。' },
-      { q: '支持 Linux 吗？', a: '支持。可下载 x86_64 或 ARM64 的 AppImage 或 .deb。它需要 <b>WebKitGTK 4.1</b>、<b>pkexec</b> 和 <code>iproute2</code>，安装 .deb 时会自动装好。主程序不以 root 运行，网络配置通过 polkit 授权的小型助手完成。' },
+      { q: '支持 Linux 吗？', a: '支持。可下载 x86_64 或 ARM64 的 AppImage 或 .deb。它需要 <b>pkexec</b> 和 <code>iproute2</code>，安装 .deb 时会自动装好。主程序不以 root 运行，网络配置通过 polkit 授权的小型助手完成。' },
       { q: 'PS5 能直接连手机吗？', a: '不能。PS5 无法运行 App，也不支持 SOCKS5 代理，需要通过 Windows 电脑中转，延迟大约增加 5–15 ms。' },
       { q: '电脑需要额外的无线网卡吗？', a: '很多电脑可以用同一张网卡同时连 VPN 和开热点。如果不行，买一个便宜的 USB 无线网卡专门开热点，或者直接用网线。' },
       { q: '为什么主机的 NAT 类型是严格？', a: '运营商通常会拦截入站连接。下载和大多数游戏可以正常使用，但部分点对点联机游戏可能受影响。' },

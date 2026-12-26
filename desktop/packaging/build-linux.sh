@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds the Linux app on the system it is for: build/linux/ with the program, the root helper,
-# an AppImage and a .deb. Needs go, gcc, pkg-config, libgtk-3-dev and libwebkit2gtk-4.1-dev.
+# an AppImage and a .deb. Needs go, gcc, pkg-config, libgtk-3-dev, libwebkit2gtk-4.1-dev
+# libgles2, libopengl0, and gstreamer1.0-plugins-base and -good.
 #   VERSION=6.2.0 packaging/build-linux.sh [--programs]      only the two programs
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -9,7 +10,8 @@ files=packaging/linux
 out=build/linux
 program=Hotspot_Bypass_VPN_Linux
 mkdir -p $out
-go build -trimpath -tags desktop,production,webkit2_41 -ldflags "-s -w -X main.version=$version" -o $out/$program .
+# In the AppImage the libraries lie next to the program. DT_RPATH also covers what they need themselves.
+CGO_LDFLAGS='-Wl,--disable-new-dtags,-rpath,$ORIGIN/lib' go build -trimpath -tags desktop,production,webkit2_41 -ldflags "-s -w -X main.version=$version" -o $out/$program .
 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o $out/hotspot-bypass-net ./helper
 [ "${1:-}" != --programs ] || exit 0
 
@@ -52,7 +54,8 @@ arch=$(uname -m)
 place "$work/app"
 text $files/hotspot-bypass.desktop "$work/app/hotspot-bypass.desktop"
 cp $files/hotspot-bypass.png "$work/app/"
-printf '#!/bin/sh\nexec "$(dirname "$(readlink -f "$0")")/usr/lib/hotspot-bypass/%s" "$@"\n' $program > "$work/app/AppRun"
+packaging/linux/bundle.sh "$work/app/usr" $program
+text $files/AppRun "$work/app/AppRun"
 chmod 755 "$work/app/AppRun"
 # The tool, and the part that starts the AppImage on the user's computer. Fixed versions, so
 # that nobody can slip something into a release.

@@ -55,7 +55,7 @@ cat <<NOTES
 | \`Hotspot_Bypass_VPN_Linux_amd64.deb\` | Debian/Ubuntu x86_64 | \`$(sha_of Hotspot_Bypass_VPN_Linux_amd64.deb)\` |
 | \`Hotspot_Bypass_VPN_Linux_arm64.deb\` | Debian/Ubuntu ARM64 | \`$(sha_of Hotspot_Bypass_VPN_Linux_arm64.deb)\` |
 
-The portable ZIP must be **fully extracted** before running. The Windows files are unsigned, so SmartScreen or Windows Defender may warn on first run; see the antivirus note in the v6.0.2 release notes (#11). The AppImage needs \`libwebkit2gtk-4.1-0\`, which the .deb installs by itself. Linux packages are unsigned too: make the AppImage executable before running (\`chmod +x\`). On Ubuntu 24.04 and newer, install \`libfuse2\` if the AppImage refuses to start, or run it with \`--appimage-extract-and-run\`.
+The portable ZIP must be **fully extracted** before running. The Windows files are unsigned, so SmartScreen or Windows Defender may warn on first run; see the antivirus note in the v6.0.2 release notes (#11). Linux packages are unsigned too: make the AppImage executable before running (\`chmod +x\`). If the AppImage refuses to start because of FUSE, install \`fuse3\`, or run it with \`--appimage-extract-and-run\`.
 
 **License:** MIT
 NOTES

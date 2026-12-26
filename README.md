@@ -102,8 +102,8 @@ Your phone opens a **Wi-Fi Direct** network and a local **SOCKS5 proxy** instead
 | **Windows** installer | [HotspotBypassVPNSetup.exe](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/HotspotBypassVPNSetup.exe) | Windows 10/11 64-bit, admin rights |
 | **Windows** portable | [Hotspot_Bypass_VPN_Windows.zip](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot_Bypass_VPN_Windows.zip) | Extract fully before running |
 | **Windows ARM64** portable | [Hotspot_Bypass_VPN_Windows_ARM64.zip](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot_Bypass_VPN_Windows_ARM64.zip) | Windows 11 on ARM (Snapdragon X etc.). Extract fully before running |
-| **Linux** AppImage (x86_64) | [Hotspot_Bypass_VPN_Linux-x86_64.AppImage](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot_Bypass_VPN_Linux-x86_64.AppImage) | Ubuntu 22.04+ / Debian 12+, WebKitGTK 4.1 and pkexec. `chmod +x` before running |
-| **Linux** AppImage (ARM64) | [Hotspot_Bypass_VPN_Linux-aarch64.AppImage](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot_Bypass_VPN_Linux-aarch64.AppImage) | Ubuntu 22.04+ / Debian 12+, WebKitGTK 4.1 and pkexec. `chmod +x` before running |
+| **Linux** AppImage (x86_64) | [Hotspot_Bypass_VPN_Linux-x86_64.AppImage](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot_Bypass_VPN_Linux-x86_64.AppImage) | Ubuntu 22.04+ / Debian 12+ and pkexec. `chmod +x` before running |
+| **Linux** AppImage (ARM64) | [Hotspot_Bypass_VPN_Linux-aarch64.AppImage](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot_Bypass_VPN_Linux-aarch64.AppImage) | Ubuntu 22.04+ / Debian 12+ and pkexec. `chmod +x` before running |
 | **Linux** .deb (x86_64) | [Hotspot_Bypass_VPN_Linux_amd64.deb](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot_Bypass_VPN_Linux_amd64.deb) | Debian 12+ / Ubuntu 22.04+, amd64 |
 | **Linux** .deb (ARM64) | [Hotspot_Bypass_VPN_Linux_arm64.deb](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/releases/latest/download/Hotspot_Bypass_VPN_Linux_arm64.deb) | Debian 12+ / Ubuntu 22.04+, arm64 (Raspberry Pi 4/5 etc.) |
 
@@ -119,9 +119,9 @@ SHA-256 hashes and the changelog are on the **[download page](https://nestchao.g
 >
 > **"Trojan:Win32/Wacatac"**: versions before 6.2 were flagged by mistake ([issue #11](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues/11)). Version 6.2 is a new program, and Defender found nothing in it on 26 December 2026. If you still see this, don't turn Defender off: [open an issue](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues) with the version and the exact name.
 >
-> The Linux app needs `iproute2`, WebKitGTK 4.1 and, to join the Wi-Fi by itself, NetworkManager. The .deb installs what is missing; for the AppImage, install `libwebkit2gtk-4.1-0` yourself if it is not there. The .deb installs a polkit policy, so the administrator password is remembered for a few minutes. The AppImage asks every time it changes the network configuration. Joining the phone's Wi-Fi Direct network depends on the Wi-Fi card and driver; if your adapter cannot join a `DIRECT-…` group, use the Android client instead.
+> The Linux app needs `iproute2`, `pkexec` and, to join the Wi-Fi by itself, NetworkManager. Most computers have them. From 6.2.1 on, the AppImage brings WebKitGTK along; the .deb installs it. The .deb installs a polkit policy, so the administrator password is remembered for a few minutes. The AppImage asks every time it changes the network configuration. Joining the phone's Wi-Fi Direct network depends on the Wi-Fi card and driver; if your adapter cannot join a `DIRECT-…` group, use the Android client instead.
 >
-> On Ubuntu 24.04 and newer the AppImage may need FUSE 2: install `libfuse2`, or run it with `--appimage-extract-and-run`.
+> If the AppImage does not start because of FUSE, install `fuse3`, or run it with `--appimage-extract-and-run`.
 
 </details>
 
