@@ -2,13 +2,13 @@ name: Build and release
 
 # Builds and tests the Android app (APK), the Windows app (installer +
 # portable zips) and the Linux app (AppImage + .deb on x64 and ARM64).
-#   - pull request, or push to master: build and test only (nothing is published)
+#   - pull request, or push to main: build and test only (nothing is published)
 #   - push of a tag like v6.1.2: also publish a GitHub release, with the notes
 #     in .github/release-notes/<tag>.md
 
 on:
   push:
-    branches: [master]
+    branches: [main]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
