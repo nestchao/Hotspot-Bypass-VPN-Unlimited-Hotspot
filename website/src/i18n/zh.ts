@@ -161,7 +161,7 @@ const zh: Dict = {
       title: 'Windows 弹出警告',
       p1: '<b>“Windows 已保护你的电脑”</b>：程序还没有数字签名，所以 Windows 不知道作者是谁。先用下方的 SHA-256 校验文件，再点击<b>更多信息</b>和<b>仍要运行</b>。',
       p2: '<b>“Trojan:Win32/Wacatac”</b>：6.2 之前的版本曾被误报（<a href="https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues/11">issue #11</a>）。6.2 是重新编写的程序，2026 年 12 月 26 日用 Defender 扫描没有发现问题。如果仍然看到，请不要关闭 Defender，<a href="https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues">告诉我们</a>版本号和完整的名称。',
-      p3: '<b><a href="https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/blob/master/CODE_SIGNING_POLICY.md">代码签名政策</a></b>：我们计划使用 <a href="https://about.signpath.io">SignPath.io</a> 的免费代码签名，证书由 <a href="https://signpath.org">SignPath Foundation</a> 提供。目前文件还没有签名。',
+      p3: '<b><a href="https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/blob/main/CODE_SIGNING_POLICY.md">代码签名政策</a></b>：我们计划使用 <a href="https://about.signpath.io">SignPath.io</a> 的免费代码签名，证书由 <a href="https://signpath.org">SignPath Foundation</a> 提供。目前文件还没有签名。',
     },
     upgrade: { title: '从旧版本升级', items: [
       '从 v6.1.1 或更早版本升级时，直接覆盖安装新 APK，设置会保留。如果装过 v6.1.2，请先卸载一次，因为它使用了不同的签名密钥。',
@@ -171,6 +171,7 @@ const zh: Dict = {
     ] },
     build: { title: '从源码构建', android: 'Android App', windows: 'Windows 程序', linux: 'Linux 程序', exe: '需要 Go 和 Git Bash。用 <code>packaging/build-windows.sh</code> 可生成安装包和两个 ZIP，还需要 Inno Setup 6。', linuxNote: '需要 Go、<code>libgtk-3-dev</code> 和 <code>libwebkit2gtk-4.1-dev</code>。生成的 AppImage 和 .deb 在 <code>build/linux</code>。' },
     changelog: { title: '更新日志', entries: [
+      { v: '6.2.1', date: '2026 年 12 月', items: ['修复：Linux AppImage 现在无需安装 WebKitGTK 即可启动，因此文件变大了', '新增：安卓 App 可完全从源码构建，符合 F-Droid 的要求', '其他没有变化：如果 6.2.0 用得正常，不必急着更新'] },
       { v: '6.2.0', date: '2026 年 12 月', items: ['新增：全新手机 App，带实时面板、扫码加入的二维码和已连接设备名称', '新增：为 Windows 和 Linux 重新制作的电脑版程序', '新增：有新版本时，手机和电脑程序都会提醒', '修复：点击 START VPN 没有反应（#34）、游戏突发延迟，以及分享给游戏主机时断网', '安全：每部手机都有自己的 Wi-Fi 密码，更新后其他设备需要重新加入一次', '安全：IPv6 和 DNS 只走 VPN，手机只接受自己 Wi-Fi 上的设备'] },
       { v: '6.1.3', date: '2026 年 12 月', items: ['修复：Android App 重新使用与 v6.1.1 相同的签名密钥，可直接覆盖安装 v6.1.1 及更早版本（v6.1.2 用户需先卸载一次）', '改进：转发 UDP 流量时不再复制每个数据包，降低热点手机的内存占用', '修复：服务重启后唤醒锁可能未释放，导致热点手机无法休眠', '修复：Windows 和 Linux 客户端在每次自动重启隧道后健康检查不断累积', '安全：tun2socks 下载后会先与官方 v2.5.2 校验值比对再运行', '修复：经手机首次下载时，请求分成多个网络包到达会导致下载失败'] },
       { v: '6.1.1', date: '2026 年 12 月', items: ['修复：在土耳其语等非 UTF-8 系统语言下，Windows 启动报错 “argument of type NoneType is not iterable”', '改进：首次下载失败时给出更清晰的提示和手动下载清单', '文档：笔记本客户端已预填手机 IP 和端口', 'Android 和 Linux 版本未改动'] },

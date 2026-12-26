@@ -19,7 +19,7 @@ export const appData = (lang: Lang) => ({
   softwareVersion: release.version.slice(1),
   downloadUrl: abs(href(lang, '/download/')),
   releaseNotes: release.notes,
-  license: `${REPO}/blob/master/LICENSE`,
+  license: `${REPO}/blob/main/LICENSE`,
   isAccessibleForFree: true,
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   featureList: t(lang).features.items.map((f) => `${f.title}: ${f.body}`),
