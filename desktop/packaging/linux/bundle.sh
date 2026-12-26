@@ -12,7 +12,7 @@ system=/usr/lib/$triplet
 leave=' ld-linux-x86-64.so.2 ld-linux-aarch64.so.1 libc.so.6 libdl.so.2 libm.so.6 libmvec.so.1 libpthread.so.0 libresolv.so.2 librt.so.1 libutil.so.1
  libstdc++.so.6 libgcc_s.so.1 libGL.so.1 libEGL.so.1 libGLdispatch.so.0 libGLX.so.0 libOpenGL.so.0 libdrm.so.2 libglapi.so.0 libgbm.so.1
  libxcb.so.1 libX11.so.6 libX11-xcb.so.1 libxcb-dri2.so.0 libxcb-dri3.so.0 libwayland-client.so.0 libasound.so.2 libfontconfig.so.1 libfreetype.so.6
- libharfbuzz.so.0 libfribidi.so.0 libcom_err.so.2 libexpat.so.1 libICE.so.6 libSM.so.6 libuuid.so.1 libz.so.1 libgmp.so.10 '
+ libharfbuzz.so.0 libfribidi.so.0 libexpat.so.1 libICE.so.6 libSM.so.6 libuuid.so.1 libz.so.1 libgmp.so.10 '
 leave=${leave//$'\n'/}
 
 # WebKit's own programs, and the GStreamer parts that play the video guide (WebM).
