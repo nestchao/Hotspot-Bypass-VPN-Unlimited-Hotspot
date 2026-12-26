@@ -115,7 +115,9 @@ SHA-256 hashes and the changelog are on the **[download page](https://nestchao.g
 <summary><b>Windows Defender shows a warning, or Linux asks for something</b></summary>
 
 > [!NOTE]
-> Windows Defender may flag the Windows client as `Trojan:Win32/Wacatac.H!ml`. This is a machine-learning false positive: the app changes routes and DNS, which looks like VPN hijacking. Verify the SHA-256 hash or run it from source. See [issue #11](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues/11).
+> **"Windows protected your PC"**: the app has no digital signature yet, so Windows doesn't know who made it. Check the SHA-256 hash, then click **More info → Run anyway**.
+>
+> **"Trojan:Win32/Wacatac"**: versions before 6.2 were flagged by mistake ([issue #11](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues/11)). Version 6.2 is a new program, and Defender found nothing in it on 26 December 2026. If you still see this, don't turn Defender off: [open an issue](https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues) with the version and the exact name.
 >
 > The Linux app needs `iproute2`, WebKitGTK 4.1 and, to join the Wi-Fi by itself, NetworkManager. The .deb installs what is missing; for the AppImage, install `libwebkit2gtk-4.1-0` yourself if it is not there. The .deb installs a polkit policy, so the administrator password is remembered for a few minutes. The AppImage asks every time it changes the network configuration. Joining the phone's Wi-Fi Direct network depends on the Wi-Fi card and driver; if your adapter cannot join a `DIRECT-…` group, use the Android client instead.
 >
