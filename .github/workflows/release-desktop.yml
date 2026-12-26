@@ -325,7 +325,7 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libgles2 gstreamer1.0-plugins-base gstreamer1.0-plugins-good desktop-file-utils
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libgles2 libopengl0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good desktop-file-utils
       - name: Run tests
         run: |
           go vet -tags webkit2_41 ./...

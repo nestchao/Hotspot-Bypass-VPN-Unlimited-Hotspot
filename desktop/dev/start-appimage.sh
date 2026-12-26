@@ -14,12 +14,21 @@ if ldconfig -p | grep webkit2gtk; then echo "this system has WebKitGTK, so it pr
 mkdir /tmp/screen
 Xvfb :7 -screen 0 1100x800x24 -fbdir /tmp/screen >/dev/null 2>&1 &
 sleep 2
-DISPLAY=:7 /desktop/build/linux/Hotspot_Bypass_VPN_Linux-"$(uname -m)".AppImage --appimage-extract-and-run >/tmp/app.log 2>&1 &
-app=$!
-for second in $(seq 40); do
-  sleep 1
-  size=$(gzip -c /tmp/screen/Xvfb_screen0 | wc -c) # an empty window packs to a few kB
-  if [ "$size" -gt 20000 ] && pgrep -f WebKitWebProcess.bin >/dev/null; then echo "the window is there after $second s"; exit 0; fi
-  kill -0 $app 2>/dev/null || break
-done
-echo "the window did not appear (picture: $size bytes)"; head -40 /tmp/app.log; exit 1
+start() {
+  DISPLAY=:7 /desktop/build/linux/Hotspot_Bypass_VPN_Linux-"$(uname -m)".AppImage --appimage-extract-and-run >/tmp/app.log 2>&1 &
+  app=$!
+  for second in $(seq 20); do
+    sleep 1
+    size=$(gzip -c /tmp/screen/Xvfb_screen0 | wc -c) # an empty window packs to a few kB
+    if [ "$size" -gt 20000 ] && pgrep -f WebKitWebProcess.bin >/dev/null; then
+      echo "$1: the window is there after $second s"
+      pkill -f Hotspot_Bypass_VPN_Linux; sleep 2
+      return
+    fi
+    kill -0 $app 2>/dev/null || break
+  done
+  echo "$1: the window did not appear (picture: $size bytes)"; head -40 /tmp/app.log; exit 1
+}
+if ldconfig -p | grep -q 'libGLESv2\.so\.2 '; then echo "this system has libGLESv2 already"; else start "without libGLESv2"; fi
+if command -v apt-get >/dev/null; then apt-get install -y --no-install-recommends libgles2 >/dev/null 2>&1; else dnf install -y -q libglvnd-gles >/dev/null 2>&1; fi
+start "with libGLESv2"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the Linux app on the system it is for: build/linux/ with the program, the root helper,
 # an AppImage and a .deb. Needs go, gcc, pkg-config, libgtk-3-dev, libwebkit2gtk-4.1-dev
-# libgles2, and gstreamer1.0-plugins-base and -good.
+# libgles2, libopengl0, and gstreamer1.0-plugins-base and -good.
 #   VERSION=6.2.0 packaging/build-linux.sh [--programs]      only the two programs
 set -euo pipefail
 cd "$(dirname "$0")/.."

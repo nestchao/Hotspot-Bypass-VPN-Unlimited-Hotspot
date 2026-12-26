@@ -1,4 +1,7 @@
 #!/bin/sh
 # Starts the program in the AppImage. bundle.sh made the libraries look for their files from this folder.
 cd "$(dirname "$(readlink -f "$0")")/usr" || exit 1
+if ! PATH="$PATH:/sbin:/usr/sbin" ldconfig -p 2>/dev/null | grep -q 'libGLESv2\.so\.2 '; then
+  export LD_LIBRARY_PATH="$PWD/lib/hotspot-bypass/gl${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
 exec lib/hotspot-bypass/Hotspot_Bypass_VPN_Linux "$@"
