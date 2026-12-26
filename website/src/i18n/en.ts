@@ -101,7 +101,7 @@ const en = {
           { title: 'Type the Wi-Fi name and password', body: 'Open <b>Hotspot Bypass VPN</b> and click <b>Yes</b> when Windows asks. Type the Wi-Fi name and password that the host phone shows. The app remembers them.' },
           { title: 'Click Connect', body: 'Click <span class="ui">Connect</span>. The app joins the phone\'s Wi-Fi and starts the VPN by itself, in a few seconds. Wait for <b>You\'re online</b>.' },
         ],
-        tip: 'Windows Defender may flag the app as <code>Wacatac.H!ml</code>. It\'s a false positive. See the Download page for details.',
+        tip: 'If Windows says it "protected your PC", click <b>More info</b>, then <b>Run anyway</b>. The Download page explains why.',
         trouble: [
           ['"Your phone\'s Wi-Fi isn\'t there"', 'On the phone, tap <b>START SERVICE</b> and keep it close to the laptop. Check that both show the same Wi-Fi name.'],
           ['"The VPN didn\'t start"', 'Turn off other VPN apps, then try again. On a laptop with an ARM chip, the portable version has to be the ARM64 one.'],
@@ -156,9 +156,10 @@ const en = {
     hashTitle: 'Verify your download (SHA-256)',
     hashHow: 'On Windows run <code>certutil -hashfile &lt;file&gt; SHA256</code>. On macOS or Linux run <code>sha256sum &lt;file&gt;</code>.',
     defender: {
-      title: 'Windows Defender warning',
-      p1: 'Defender may flag the Windows client as <code>Trojan:Win32/Wacatac.H!ml</code>. It\'s a machine-learning false positive: the app changes routes and DNS, which looks like VPN hijacking.',
-      p2: 'Check the SHA-256 hash, or run it from source below. See <a href="https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues/11">issue #11</a>.',
+      title: 'Windows shows a warning',
+      p1: '<b>"Windows protected your PC"</b>: the app has no digital signature yet, so Windows doesn\'t know who made it. Check the SHA-256 hash below, then click <b>More info</b> and <b>Run anyway</b>.',
+      p2: '<b>"Trojan:Win32/Wacatac"</b>: versions before 6.2 were flagged by mistake (<a href="https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues/11">issue #11</a>). Version 6.2 is a new program, and Defender found nothing in it on 26 December 2026. If you still see this, don\'t turn Defender off: <a href="https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues">tell us</a> the version and the exact name.',
+      p3: '<b><a href="https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/blob/master/CODE_SIGNING_POLICY.md">Code signing policy</a></b>: we plan to use free code signing by <a href="https://about.signpath.io">SignPath.io</a>, with a certificate by <a href="https://signpath.org">SignPath Foundation</a>. No file is signed yet.',
     },
     upgrade: { title: 'Upgrading from an older version', items: [
       'From v6.1.1 or earlier, install the new APK over the old app and your settings are kept. If you installed v6.1.2, uninstall it once first, because it was signed with a different key.',
@@ -209,7 +210,7 @@ const en = {
       { q: 'Why is my console\'s NAT type strict?', a: 'Mobile carriers often block incoming connections. Downloads and most games work, but some peer-to-peer games may not.' },
     ],
   },
-  footer: { license: 'MIT License · © 2026 nestchao', releases: 'Releases', issues: 'Issues', visit: '# visit', visits: '# visits', visitsHow: 'Counted with GoatCounter, without cookies' },
+  footer: { license: 'MIT License · © 2026 nestchao', releases: 'Releases', issues: 'Issues', signing: 'Code signing policy', visit: '# visit', visits: '# visits', visitsHow: 'Counted with GoatCounter, without cookies' },
   notFound: { title: 'Page not found', body: 'This page doesn\'t exist. It may have moved when the site was rebuilt.', home: 'Go to the home page' },
 };
 export default en;

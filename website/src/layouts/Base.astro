@@ -106,6 +106,7 @@ const current = (path: string) => (path === page ? 'page' : undefined);
         <a href={REPO}>GitHub</a>
         <a href={`${REPO}/releases`}>{d.footer.releases}</a>
         <a href={`${REPO}/issues`}>{d.footer.issues}</a>
+        <a href={`${REPO}/blob/master/CODE_SIGNING_POLICY.md`}>{d.footer.signing}</a>
       </nav>
       <div class="legal"><span id="visits" hidden title={d.footer.visitsHow} data-from={`${COUNTER}/counter/TOTAL.json`} data-one={d.footer.visit} data-many={d.footer.visits}></span><span>{release.version}</span><span>{d.footer.license}</span></div>
     </div>

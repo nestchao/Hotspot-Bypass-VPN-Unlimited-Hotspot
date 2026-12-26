@@ -103,7 +103,7 @@ const zh: Dict = {
           { title: '输入 Wi-Fi 名称和密码', body: '打开 <b>Hotspot Bypass VPN</b>，Windows 询问时点<b>“是”</b>。输入主机手机上显示的 Wi-Fi 名称和密码，程序会记住它们。' },
           { title: '点 Connect', body: '点 <span class="ui">Connect</span>。程序会自动连上手机的 Wi-Fi 并打开 VPN，只需几秒。等待显示 <b>You’re online</b>。' },
         ],
-        tip: 'Windows Defender 可能误报为 <code>Wacatac.H!ml</code>。这是误报，详情见下载页面。',
+        tip: '如果 Windows 提示“已保护你的电脑”，点击<b>更多信息</b>，再点<b>仍要运行</b>。原因见下载页面。',
         trouble: [
           ['提示 “Your phone’s Wi-Fi isn’t there”', '在手机上点 <b>START SERVICE</b>，并让手机靠近电脑。确认两边的 Wi-Fi 名称一致。'],
           ['提示 “The VPN didn’t start”', '关闭其他 VPN 软件后再试。ARM 芯片的电脑如果用便携版，需要下载 ARM64 版本。'],
@@ -158,9 +158,10 @@ const zh: Dict = {
     hashTitle: '校验文件（SHA-256）',
     hashHow: 'Windows 上运行 <code>certutil -hashfile &lt;文件&gt; SHA256</code>，macOS 或 Linux 上运行 <code>sha256sum &lt;文件&gt;</code>。',
     defender: {
-      title: 'Windows Defender 误报',
-      p1: 'Defender 可能把 Windows 客户端标记为 <code>Trojan:Win32/Wacatac.H!ml</code>。这是机器学习规则的误报：程序会修改路由和 DNS，看起来像 VPN 劫持。',
-      p2: '可以用 SHA-256 校验文件，或按下方说明从源码运行。详见 <a href="https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues/11">issue #11</a>。',
+      title: 'Windows 弹出警告',
+      p1: '<b>“Windows 已保护你的电脑”</b>：程序还没有数字签名，所以 Windows 不知道作者是谁。先用下方的 SHA-256 校验文件，再点击<b>更多信息</b>和<b>仍要运行</b>。',
+      p2: '<b>“Trojan:Win32/Wacatac”</b>：6.2 之前的版本曾被误报（<a href="https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues/11">issue #11</a>）。6.2 是重新编写的程序，2026 年 12 月 26 日用 Defender 扫描没有发现问题。如果仍然看到，请不要关闭 Defender，<a href="https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/issues">告诉我们</a>版本号和完整的名称。',
+      p3: '<b><a href="https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot/blob/master/CODE_SIGNING_POLICY.md">代码签名政策</a></b>：我们计划使用 <a href="https://about.signpath.io">SignPath.io</a> 的免费代码签名，证书由 <a href="https://signpath.org">SignPath Foundation</a> 提供。目前文件还没有签名。',
     },
     upgrade: { title: '从旧版本升级', items: [
       '从 v6.1.1 或更早版本升级时，直接覆盖安装新 APK，设置会保留。如果装过 v6.1.2，请先卸载一次，因为它使用了不同的签名密钥。',
@@ -211,7 +212,7 @@ const zh: Dict = {
       { q: '为什么主机的 NAT 类型是严格？', a: '运营商通常会拦截入站连接。下载和大多数游戏可以正常使用，但部分点对点联机游戏可能受影响。' },
     ],
   },
-  footer: { license: 'MIT 许可 · © 2026 nestchao', releases: '所有版本', issues: '问题反馈', visit: '# 次访问', visits: '# 次访问', visitsHow: '由 GoatCounter 统计，不使用 Cookie' },
+  footer: { license: 'MIT 许可 · © 2026 nestchao', releases: '所有版本', issues: '问题反馈', signing: '代码签名政策', visit: '# 次访问', visits: '# 次访问', visitsHow: '由 GoatCounter 统计，不使用 Cookie' },
   notFound: { title: '页面不存在', body: '这个页面不存在，可能在网站改版时被移动了。', home: '返回首页' },
 };
 export default zh;

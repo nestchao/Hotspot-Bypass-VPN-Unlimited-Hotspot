@@ -58,6 +58,9 @@ func main() {
 	for key, value := range map[string]string{
 		version.ProductName: "Hotspot Bypass VPN", version.FileDescription: "Hotspot Bypass VPN",
 		version.ProductVersion: os.Args[1], version.FileVersion: os.Args[1],
+		version.CompanyName: "nestchao", version.LegalCopyright: "© 2026 nestchao, MIT License",
+		version.OriginalFilename: "Hotspot Bypass VPN.exe", version.InternalName: "Hotspot Bypass VPN",
+		version.Comments: "https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot",
 	} {
 		check(info.Set(version.LangDefault, key, value))
 	}

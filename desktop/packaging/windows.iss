@@ -28,7 +28,9 @@
 AppId={{{#Id}}
 AppName={#Name}
 AppVersion={#Version}
-AppPublisher=HotspotBypassVPN
+AppPublisher=nestchao
+AppCopyright=(c) 2026 nestchao, MIT License
+VersionInfoVersion={#Version}
 AppPublisherURL=https://github.com/nestchao/Hotspot-Bypass-VPN-Unlimited-Hotspot
 AppMutex={#Mutex}
 DefaultDirName={autopf}\{#Name}

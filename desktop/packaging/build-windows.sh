@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # Builds what Windows users download: build/windows/ with two portable packages and the installer.
 #   VERSION=6.2.0 packaging/build-windows.sh       needs go, and Inno Setup 6 for the installer
+# "programs" or "packages" after it does only that half, so that the programs can be signed in between.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export VERSION=${VERSION:-6.2.0}; VERSION=${VERSION#v}
-./build.sh amd64 arm64
+part=${1:-all}
+case $part in all | programs | packages) ;; *) echo "programs, packages or nothing, not $part" >&2; exit 1 ;; esac
+[ $part = packages ] || ./build.sh amd64 arm64
+[ $part != programs ] || exit 0
 out=build/windows
 rm -rf $out; mkdir -p $out
 for kind in amd64: arm64:_ARM64; do
