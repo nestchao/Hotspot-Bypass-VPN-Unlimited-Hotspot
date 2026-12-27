@@ -22,6 +22,6 @@ Hotspot Bypass VPN shares your phone's mobile data with phones, tablets, laptops
 <li>This is not a VPN that hides you on the internet. There is no server: the VPN only leads to your other phone.</li>
 <li>Shared data counts as normal phone data, so your plan's limits still apply. Providers detect tethering in different ways, so it may not help with yours. Please check what your contract allows.</li>
 <li>Both phones need Android 7.0 or newer. The phone that shares needs Wi-Fi Direct.</li>
-<li>Android asks for the location permission because it is needed for Wi-Fi Direct. The app does not read or save your location.</li>
+<li>On Android 12 and older, Android asks for the location permission because it is needed for Wi-Fi Direct. The app does not read or save your location.</li>
 <li>Laptops use the free companion app for Windows and Linux from the project's website. A console or TV joins through a Windows laptop.</li>
 </ul>

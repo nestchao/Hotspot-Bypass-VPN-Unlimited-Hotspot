@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
     private var newer = mutableStateOf<String?>(null)
     private var newerLater = mutableStateOf(false)
     private var askingForUpdate = false
+    private var updateCheck = mutableStateOf(UpdateCheck.IDLE)
 
     // What the running service says about itself, while this screen is open.
     private var live = mutableStateOf<Live?>(null)
@@ -132,11 +133,14 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
         vpn = isClientRunning.value, vpnReady = isVpnReady.value, onHostWifi = onHostWifi.value && !isHostRunning.value, live = live.value,
         band = selectedBand.intValue, ownBand = ownWifiBand.value, address = clientIp.value, port = clientPort.value,
         problem = vpnProblem.value, autostartOff = autostartOff.value, coach = coachPath.value, log = logState.toList(),
-        version = updates.own, newer = newer.value, newerLater = newerLater.value
+        version = updates.own, newer = newer.value, newerLater = newerLater.value, check = updateCheck.value
     )
 
     private val actions = object : Actions {
-        override fun open(page: Page) { this@MainActivity.page.value = page }
+        override fun open(page: Page) {
+            if (updateCheck.value != UpdateCheck.ASKING) updateCheck.value = UpdateCheck.IDLE
+            this@MainActivity.page.value = page
+        }
         override fun choose(tab: Int) { selectedTab.intValue = tab }
         override fun coach(path: CoachPath) {
             setCoachPath(path)
@@ -158,6 +162,10 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
         override fun reconnect() = handleReconnectVPN()
         override fun joined() { onHostWifi.value = true }
         override fun openSettings(action: String) = this@MainActivity.openSettings(action)
+        override fun checkForUpdate() {
+            updateCheck.value = UpdateCheck.ASKING
+            lookForUpdate(byHand = true)
+        }
         override fun download() {
             try {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(NEWEST_APK)))
@@ -190,9 +198,12 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
         newerLater.value = updates.later
     }
 
-    /** Asks at most once a day. Without internet it stays quiet and asks again when the app is opened. */
-    private fun lookForUpdate() {
-        if (BuildConfig.FDROID || askingForUpdate || !updates.isDue) return
+    /**
+     * Asks at most once a day, or when the user wants it. Without internet it stays quiet, except for
+     * the answer in the settings, and asks again when the app is opened.
+     */
+    private fun lookForUpdate(byHand: Boolean = false) {
+        if (BuildConfig.FDROID || askingForUpdate || !(byHand || updates.isDue)) return
         askingForUpdate = true
         // This app does not use its own VPN, so on the other phone's Wi-Fi it asks through that phone.
         val port = clientPort.value.toIntOrNull()?.takeIf { it in 1..65535 } ?: 8080
@@ -202,6 +213,7 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
             runOnUiThread {
                 askingForUpdate = false
                 if (found != null) updates.found(found)
+                if (updateCheck.value == UpdateCheck.ASKING) updateCheck.value = if (found != null) UpdateCheck.NEWEST else UpdateCheck.FAILED
                 showUpdate()
             }
         }
@@ -241,7 +253,7 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
             isHostRunning.value = true
             logState.add("Starting Host Service...")
             forgetLive()
-            saveServiceState(this, hostRunning = true)
+            StartAtBoot.saveSharing(this, true)
         }
     }
 
@@ -288,6 +300,7 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
     }
 
     private fun startVpnService(ip: String, port: Int) {
+        StartAtBoot.saveAddress(this, ip, port)
         val intent = Intent(this, MyVpnServiceTun2Socks::class.java).apply {
             putExtra("PROXY_IP", ip)
             putExtra("PROXY_PORT", port)
@@ -303,7 +316,7 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
         vpnProblem.value = null
         forgetLive()
         logState.add("VPN Client Starting...")
-        saveServiceState(this, vpnRunning = true)
+        StartAtBoot.saveVpn(this, true)
         saveVpnWanted(this, true)
     }
 
@@ -336,9 +349,8 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
     }
 
     private fun checkPermissions() {
-        val permissions = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.CHANGE_WIFI_STATE, Manifest.permission.ACCESS_WIFI_STATE)
+        val permissions = mutableListOf(wifiDirectPermission, Manifest.permission.CHANGE_WIFI_STATE, Manifest.permission.ACCESS_WIFI_STATE)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            permissions.add(Manifest.permission.NEARBY_WIFI_DEVICES)
             permissions.add(Manifest.permission.POST_NOTIFICATIONS)
         }
         ActivityCompat.requestPermissions(this, permissions.toTypedArray(), 101)
@@ -540,14 +552,7 @@ class MainActivity : ComponentActivity(), WifiP2pManager.ConnectionInfoListener 
         if (!starting) isVpnReady.value = isClientRunning.value
         isHostRunning.value = isServiceRunning(HostService::class.java)
 
-        val fineLocation = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
-        val nearbyDevices = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ContextCompat.checkSelfPermission(this, Manifest.permission.NEARBY_WIFI_DEVICES)
-        } else {
-            PackageManager.PERMISSION_GRANTED
-        }
-
-        if (fineLocation == PackageManager.PERMISSION_GRANTED && nearbyDevices == PackageManager.PERMISSION_GRANTED) {
+        if (mayUseWifiDirect(this)) {
             try {
                 manager.requestGroupInfo(channel) { group ->
                     if (group != null) {

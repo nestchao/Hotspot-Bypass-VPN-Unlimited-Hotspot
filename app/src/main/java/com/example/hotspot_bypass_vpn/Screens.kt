@@ -71,8 +71,17 @@ internal data class Ui(
     val version: String = "",
     val newer: String? = null, // the version that can be downloaded
     val newerLater: Boolean = false, // the user closed the message about it
+    val check: UpdateCheck = UpdateCheck.IDLE,
     val showCode: Boolean = false
 )
+
+/** What came of the user's own question for a new version. */
+internal enum class UpdateCheck(val text: String) {
+    IDLE("The app tells you when there is a new one. It asks GitHub once a day."),
+    ASKING("Looking for a new version…"),
+    NEWEST("You have the newest version."),
+    FAILED("GitHub did not answer. Check your internet, then try again.")
+}
 
 /** The VPN is on, but Android went to another Wi-Fi, as it can when the other phone was away for a moment. */
 internal fun leftHostWifi(ui: Ui) =
@@ -92,6 +101,7 @@ internal interface Actions {
     fun reconnect() {}
     fun joined() {}
     fun openSettings(action: String) {}
+    fun checkForUpdate() {}
     fun download() {}
     fun notNow() {}
     fun credentials(): WifiCredentials = WifiCredentials(WifiCredentials.DEFAULT_SSID, "k7mp4x9t")
@@ -542,8 +552,9 @@ private fun SettingsScreen(ui: Ui, act: Actions) {
     }
 
     AppCard {
-        Item("Version ${ui.version}", if (ui.newer != null) "Version ${ui.newer} is here" else if (BuildConfig.FDROID) "F-Droid tells you when there is a new one." else "The app tells you when there is a new one. It asks GitHub once a day.") {
+        Item("Version ${ui.version}", if (ui.newer != null) "Version ${ui.newer} is here" else if (BuildConfig.FDROID) "F-Droid tells you when there is a new one." else ui.check.text) {
             if (ui.newer != null) LinkButton("Download", icon = Pic.down, onClick = act::download)
+            else if (!BuildConfig.FDROID && ui.check != UpdateCheck.ASKING) LinkButton("Check now", onClick = act::checkForUpdate)
         }
     }
 

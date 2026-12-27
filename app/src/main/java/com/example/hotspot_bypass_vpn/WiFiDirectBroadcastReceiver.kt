@@ -1,6 +1,7 @@
 package com.example.hotspot_bypass_vpn
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -8,7 +9,15 @@ import android.content.pm.PackageManager
 import android.net.NetworkInfo
 import android.net.wifi.p2p.WifiP2pManager
 import android.os.Build
-import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+
+/** The one permission Android asks for Wi-Fi Direct. From Android 13 on, location is not needed. */
+internal val wifiDirectPermission =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.NEARBY_WIFI_DEVICES
+    else Manifest.permission.ACCESS_FINE_LOCATION
+
+internal fun mayUseWifiDirect(context: Context) =
+    ContextCompat.checkSelfPermission(context, wifiDirectPermission) == PackageManager.PERMISSION_GRANTED
 
 class WiFiDirectBroadcastReceiver(
     private val manager: WifiP2pManager,
@@ -16,6 +25,7 @@ class WiFiDirectBroadcastReceiver(
     private val activity: MainActivity
 ) : BroadcastReceiver() {
 
+    @SuppressLint("MissingPermission") // mayUseWifiDirect checks it
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION -> {
@@ -33,25 +43,9 @@ class WiFiDirectBroadcastReceiver(
                 val networkInfo = intent.getParcelableExtra<NetworkInfo>(WifiP2pManager.EXTRA_NETWORK_INFO)
 
                 if (networkInfo?.isConnected == true) {
-                    // --- PERMISSION CHECK START ---
-                    // We must check if we have permission before asking for IP/Password
+                    // Android gives the name and password only with this permission.
+                    if (!mayUseWifiDirect(context)) return
 
-                    // 1. Check for Fine Location (Required for all versions)
-                    if (ActivityCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
-                        != PackageManager.PERMISSION_GRANTED) {
-                        return // Exit if permission is missing
-                    }
-
-                    // 2. Check for Nearby Devices (Required for Android 13+)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        if (ActivityCompat.checkSelfPermission(context, Manifest.permission.NEARBY_WIFI_DEVICES)
-                            != PackageManager.PERMISSION_GRANTED) {
-                            return // Exit if permission is missing
-                        }
-                    }
-                    // --- PERMISSION CHECK END ---
-
-                    // If we passed the checks, it is safe to call these:
                     manager.requestConnectionInfo(channel, activity)
 
                     manager.requestGroupInfo(channel) { group ->
