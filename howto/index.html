@@ -1,0 +1,34 @@
+<!doctype html>
+<!-- The guide the laptop app opens. It has to work without internet, so everything it needs is in this folder. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>How to use Hotspot Bypass VPN</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0e1719;color:#eef4f5;font:17px/1.55 "Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+main{max-width:1060px;margin:0 auto;padding:36px 20px 70px}header{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:24px}h1{font-size:30px;margin:0;flex:1 1 380px}
+button{font:inherit;font-weight:600;color:#c3d2d5;background:#ffffff12;border:1px solid #ffffff26;border-radius:11px;padding:10px 19px;cursor:pointer}button[aria-pressed=true]{background:#ffc24b;border-color:#ffc24b;color:#0b1214}button:focus-visible{outline:3px solid #7cc4ff;outline-offset:2px}
+nav{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}video{width:100%;aspect-ratio:16/9;border-radius:16px;display:block;background:#0b1214}h2{margin:40px 0 14px;font-size:23px}
+ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:18px}ol img{width:100%;height:auto;border-radius:13px;display:block}
+.note{margin-top:26px;border-left:4px solid #ffc24b;padding:4px 16px;color:#c3d2d5}.note b{color:#fff}
+</style></head><body><main>
+<header><h1></h1><button id="lang"></button></header><nav><button data-g="laptop"></button><button data-g="phone"></button></nav>
+<video controls muted playsinline loop autoplay></video><h2></h2><ol></ol><div class="note"></div></main>
+<script>
+const TXT = {
+  en: { title: 'How to use Hotspot Bypass VPN', other: '中文', laptop: 'Connect a laptop', phone: 'Connect another phone', steps: 'The same steps in pictures', step: 'Step',
+    note: '<p><b>First time on a phone?</b> Android asks a few questions. Tap Allow, then tap the start button again.</p><p><b>Wi-Fi says “No internet”?</b> That is normal until the VPN is connected.</p>' },
+  zh: { title: 'Hotspot Bypass VPN 使用指南', other: 'English', laptop: '连接电脑', phone: '连接另一部手机', steps: '图片版步骤', step: '第',
+    note: '<p><b>手机第一次使用？</b>Android 会询问几个权限，请点“允许”，然后再点一次开始按钮。</p><p><b>Wi-Fi 显示“无 Internet”？</b>VPN 连接成功之前，这是正常的。</p>' },
+};
+const q = new URLSearchParams(location.search), $ = (s) => document.querySelector(s);
+let lang = q.get('lang') || (navigator.language.startsWith('zh') ? 'zh' : 'en'), guide = q.get('guide') === 'phone' ? 'phone' : 'laptop';
+if (!TXT[lang]) lang = 'en';
+function show() {
+  const t = TXT[lang]; document.documentElement.lang = lang; document.title = $('h1').textContent = t.title; $('#lang').textContent = t.other; $('h2').textContent = t.steps; $('.note').innerHTML = t.note;
+  document.querySelectorAll('[data-g]').forEach((b) => { b.textContent = t[b.dataset.g]; b.setAttribute('aria-pressed', b.dataset.g === guide); });
+  const v = $('video'); v.poster = `${guide}-${lang}-1.webp`; v.src = `${guide}-${lang}.mp4`; v.play().catch(() => {});
+  $('ol').innerHTML = [1, 2, 3, 4, 5, 6].map((n) => `<li><img loading="lazy" width="1280" height="720" src="${guide}-${lang}-${n}.webp" alt="${t.step} ${n}"></li>`).join('');
+}
+$('#lang').onclick = () => { lang = lang === 'en' ? 'zh' : 'en'; show(); };
+document.querySelectorAll('[data-g]').forEach((b) => { b.onclick = () => { guide = b.dataset.g; show(); }; });
+show();
+</script></body></html>
