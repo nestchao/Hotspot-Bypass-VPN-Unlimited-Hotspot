@@ -70,7 +70,7 @@ const en = {
         steps: [
           { title: 'Install the app', body: 'Download the APK and open it. If Android asks, allow <span class="ui">Install unknown apps</span>.' },
           { title: 'Pick a Wi-Fi band', body: 'Open the <span class="ui">Share (Host)</span> tab. Choose <b>5 GHz</b> for gaming (lower lag) or <b>2.4 GHz</b> if devices are far away.' },
-          { title: 'Start the service', body: 'Tap <span class="ui">START SERVICE</span>. Allow location, notifications and <b>ignore battery optimization</b>, so the service keeps running with the screen off.' },
+          { title: 'Start the service', body: 'Tap <span class="ui">START SERVICE</span>. Allow nearby devices (location on Android 12 and older), notifications and <b>ignore battery optimization</b>, so the service keeps running with the screen off.' },
           { title: 'Note the connection details', body: 'The host screen shows these values and <b>your phone\'s own password</b>. Tap the copy button next to one to copy it:', copy: true },
         ],
         tip: 'Xiaomi, Huawei and OnePlus phones close background apps aggressively. Add the app to <b>Auto-start</b> or <b>Protected apps</b> and lock it in recent apps.',
@@ -169,6 +169,7 @@ const en = {
     ] },
     build: { title: 'Build from source', android: 'Android app', windows: 'Windows app', linux: 'Linux app', exe: 'Needs Go and Git Bash. Build the installer and both ZIPs with <code>packaging/build-windows.sh</code>, which also needs Inno Setup 6.', linuxNote: 'Needs Go, <code>libgtk-3-dev</code> and <code>libwebkit2gtk-4.1-dev</code>. The AppImage and the .deb end up in <code>build/linux</code>.' },
     changelog: { title: 'Changelog', entries: [
+      { v: '6.2.2', date: 'December 2026', items: ['Fixed: on Android 13 and newer, sharing no longer hangs without the location permission, and the app does not ask for it any more', 'Fixed: a VPN that you stopped stays off after a restart, and one that was on starts again with the host address you entered', 'New: a “Check now” button for updates in the phone app\'s settings', 'The laptop apps work as in 6.2.1'] },
       { v: '6.2.1', date: 'December 2026', items: ['Fixed: the Linux AppImage starts on computers without WebKitGTK. The file is bigger now', 'New: the Android app can be built completely from source code, as F-Droid requires', 'Nothing else changed: if 6.2.0 works for you, there is no hurry to update'] },
       { v: '6.2.0', date: 'December 2026', items: ['New: phone app with a live dashboard, a QR code to join and the names of joined devices', 'New: one rebuilt laptop app for Windows and Linux', 'New: both apps tell you when there is an update', 'Fixed: START VPN that seemed to do nothing (#34), lag bursts in games, and console sharing that went offline', 'Security: every phone has its own Wi-Fi password, so other devices join again once after the update', 'Security: IPv6 and DNS stay inside the VPN, and the phone only accepts devices on its own Wi-Fi'] },
       { v: '6.1.3', date: 'December 2026', items: ['Fixed: the Android app is signed with the same key as v6.1.1 again, so it installs over v6.1.1 and earlier (v6.1.2 users uninstall once)', 'Improved: UDP traffic is relayed without copying every packet, which lowers memory use on the host phone', 'Fixed: a wake lock that could keep the host phone awake after the service restarted', 'Fixed: health checks piling up after each automatic tunnel restart on Windows and Linux', 'Security: the tun2socks download is checked against the official v2.5.2 checksum before it runs', 'Fixed: first-run downloads through the phone failing when a request arrived in more than one network packet'] },
@@ -194,7 +195,7 @@ const en = {
       { q: 'Do I need root?', a: 'No. Neither the host nor the client phone needs root.' },
       { q: 'Will it work with my carrier?', a: 'It works for most people, but we can\'t promise every carrier in every country. Detection methods differ.' },
       { q: 'Is it legal?', a: 'Sharing your connection is legal in most countries, but your carrier\'s terms may forbid tethering. Check them before you use it.' },
-      { q: 'Why does it need location permission?', a: 'Android requires it for Wi-Fi Direct. The app never reads your GPS location.' },
+      { q: 'Why does it need location permission?', a: 'Only Android 12 and older ask for it, because they require it for Wi-Fi Direct. From Android 13 on, the app asks for “Nearby devices” instead. It never reads your GPS location.' },
       { q: 'The service stops when I lock the screen', a: 'Grant <b>Ignore battery optimization</b>, add the app to the Auto-start or Protected apps list, and lock it in recent apps.' },
       { q: 'Connected, but pages won\'t load', a: 'Set <b>Private DNS</b> on the client phone to Off or Automatic. If that doesn\'t help, check the host still shows Sharing is on, then reconnect the VPN.' },
       { q: 'Can one phone be host and client at once?', a: 'No. The app runs one mode at a time and warns you if you try to switch while one is active.' },

@@ -72,7 +72,7 @@ const zh: Dict = {
         steps: [
           { title: '安装 App', body: '下载 APK 并打开。如果 Android 提示，允许<span class="ui">安装未知应用</span>。' },
           { title: '选择 Wi-Fi 频段', body: '打开<span class="ui">Share (Host)</span>页。打游戏选 <b>5 GHz</b>（延迟更低），设备离得远选 <b>2.4 GHz</b>。' },
-          { title: '开启服务', body: '点 <span class="ui">START SERVICE</span>。允许位置、通知，以及<b>忽略电池优化</b>，这样锁屏后服务也不会被关掉。' },
+          { title: '开启服务', body: '点 <span class="ui">START SERVICE</span>。允许附近设备（Android 12 及更早版本为位置）、通知，以及<b>忽略电池优化</b>，这样锁屏后服务也不会被关掉。' },
           { title: '记下连接信息', body: '主机屏幕上会显示这些信息和<b>这台手机自己的密码</b>。点旁边的复制按钮即可复制：', copy: true },
         ],
         tip: '小米、华为、OnePlus 等手机会强制关闭后台应用。请把 App 加入<b>自启动</b>或<b>受保护应用</b>，并在最近任务里锁定它。',
@@ -171,6 +171,7 @@ const zh: Dict = {
     ] },
     build: { title: '从源码构建', android: 'Android App', windows: 'Windows 程序', linux: 'Linux 程序', exe: '需要 Go 和 Git Bash。用 <code>packaging/build-windows.sh</code> 可生成安装包和两个 ZIP，还需要 Inno Setup 6。', linuxNote: '需要 Go、<code>libgtk-3-dev</code> 和 <code>libwebkit2gtk-4.1-dev</code>。生成的 AppImage 和 .deb 在 <code>build/linux</code>。' },
     changelog: { title: '更新日志', entries: [
+      { v: '6.2.2', date: '2026 年 12 月', items: ['修复：在 Android 13 及更新的版本上，没有位置权限时共享不再卡住，App 也不再请求该权限', '修复：停止 VPN 后，重启手机不会再自动启动；重启前开启的 VPN 会自动恢复，并使用你填写的主机地址', '新增：手机 App 的设置里可以点 Check now 检查新版本', '电脑版程序与 6.2.1 相同'] },
       { v: '6.2.1', date: '2026 年 12 月', items: ['修复：Linux AppImage 现在无需安装 WebKitGTK 即可启动，因此文件变大了', '新增：安卓 App 可完全从源码构建，符合 F-Droid 的要求', '其他没有变化：如果 6.2.0 用得正常，不必急着更新'] },
       { v: '6.2.0', date: '2026 年 12 月', items: ['新增：全新手机 App，带实时面板、扫码加入的二维码和已连接设备名称', '新增：为 Windows 和 Linux 重新制作的电脑版程序', '新增：有新版本时，手机和电脑程序都会提醒', '修复：点击 START VPN 没有反应（#34）、游戏突发延迟，以及分享给游戏主机时断网', '安全：每部手机都有自己的 Wi-Fi 密码，更新后其他设备需要重新加入一次', '安全：IPv6 和 DNS 只走 VPN，手机只接受自己 Wi-Fi 上的设备'] },
       { v: '6.1.3', date: '2026 年 12 月', items: ['修复：Android App 重新使用与 v6.1.1 相同的签名密钥，可直接覆盖安装 v6.1.1 及更早版本（v6.1.2 用户需先卸载一次）', '改进：转发 UDP 流量时不再复制每个数据包，降低热点手机的内存占用', '修复：服务重启后唤醒锁可能未释放，导致热点手机无法休眠', '修复：Windows 和 Linux 客户端在每次自动重启隧道后健康检查不断累积', '安全：tun2socks 下载后会先与官方 v2.5.2 校验值比对再运行', '修复：经手机首次下载时，请求分成多个网络包到达会导致下载失败'] },
@@ -196,7 +197,7 @@ const zh: Dict = {
       { q: '需要 Root 吗？', a: '不需要。主机和客户端手机都不需要 Root。' },
       { q: '对我的运营商有效吗？', a: '大多数情况下可以，但我们无法保证所有国家和运营商都有效，检测方式各不相同。' },
       { q: '这样做合法吗？', a: '在大多数国家，分享自己的网络是合法的，但运营商的服务条款可能禁止热点共享。使用前请先查看条款。' },
-      { q: '为什么需要位置权限？', a: 'Android 规定使用 Wi-Fi Direct 必须授予位置权限。App 不会读取你的 GPS 位置。' },
+      { q: '为什么需要位置权限？', a: '只有 Android 12 及更早的版本需要，因为系统规定使用 Wi-Fi Direct 必须授予位置权限。从 Android 13 起，App 只请求“附近设备”权限。App 不会读取你的 GPS 位置。' },
       { q: '锁屏后服务就停了？', a: '请授予<b>忽略电池优化</b>，把 App 加入自启动或受保护应用列表，并在最近任务中锁定它。' },
       { q: '已连接但打不开网页', a: '把客户端手机的<b>私人 DNS</b>设为关闭或自动。如果仍不行，确认主机仍显示 Sharing is on，然后重新连接 VPN。' },
       { q: '一部手机能同时当主机和客户端吗？', a: '不能。App 同一时间只运行一种模式，切换时会提示你。' },
