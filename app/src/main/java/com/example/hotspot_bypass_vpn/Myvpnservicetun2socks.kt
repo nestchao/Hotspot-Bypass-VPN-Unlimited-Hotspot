@@ -115,18 +115,10 @@ class MyVpnServiceTun2Socks : VpnService() {
         isServiceRunning = true
         prefs.edit().putBoolean("vpn_is_running_flag", true).apply()
 
-        if (intent != null) {
-            proxyIp = intent.getStringExtra("PROXY_IP") ?: "192.168.49.1"
-            proxyPort = intent.getIntExtra("PROXY_PORT", 8080)
-            prefs.edit()
-                .putString("last_proxy_ip", proxyIp)
-                .putInt("last_proxy_port", proxyPort)
-                .apply()
-        } else {
-            proxyIp = prefs.getString("last_proxy_ip", "192.168.49.1") ?: "192.168.49.1"
-            proxyPort = prefs.getInt("last_proxy_port", 8080)
-            DebugUtils.log("Service restarted by system. Restored config: $proxyIp:$proxyPort")
-        }
+        // Android itself starts the service without an address.
+        proxyIp = intent?.getStringExtra("PROXY_IP") ?: StartAtBoot.ip(this)
+        proxyPort = intent?.getIntExtra("PROXY_PORT", 0)?.takeIf { it != 0 } ?: StartAtBoot.port(this)
+        if (intent == null) DebugUtils.log("Service restarted by system. Restored config: $proxyIp:$proxyPort")
 
         startForegroundNotification()
 
@@ -332,13 +324,9 @@ class MyVpnServiceTun2Socks : VpnService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         DebugUtils.log("App swiped — scheduling VPN restart...")
-        val prefs = getSharedPreferences("bypass_vpn_prefs", Context.MODE_PRIVATE)
-        val savedIp = prefs.getString("last_proxy_ip", proxyIp) ?: proxyIp
-        val savedPort = prefs.getInt("last_proxy_port", proxyPort)
-
         val restartIntent = Intent(applicationContext, MyVpnServiceTun2Socks::class.java).apply {
-            putExtra("PROXY_IP", savedIp)
-            putExtra("PROXY_PORT", savedPort)
+            putExtra("PROXY_IP", proxyIp)
+            putExtra("PROXY_PORT", proxyPort)
         }
         scheduleServiceRestart(this, restartIntent, requestCode = 2, logTag = "VPN_DEBUG")
 

@@ -68,23 +68,14 @@ class StopReceiver : BroadcastReceiver() {
 }
 
 internal fun stopSharing(context: Context) {
-    saveServiceState(context, hostRunning = false)
+    StartAtBoot.saveSharing(context, false)
     context.startService(Intent(context, HostService::class.java).setAction("STOP"))
 }
 
 internal fun stopVpn(context: Context) {
-    saveServiceState(context, vpnRunning = false)
+    StartAtBoot.saveVpn(context, false)
     saveVpnWanted(context, false)
     context.startService(Intent(context, MyVpnServiceTun2Socks::class.java).setAction(MyVpnServiceTun2Socks.ACTION_STOP))
-}
-
-/** What to start again after the phone restarts. */
-internal fun saveServiceState(context: Context, hostRunning: Boolean? = null, vpnRunning: Boolean? = null) {
-    context.getSharedPreferences("bypass_vpn_prefs", Context.MODE_PRIVATE).edit().apply {
-        hostRunning?.let { putBoolean("host_was_running", it) }
-        vpnRunning?.let { putBoolean("vpn_was_running", it) }
-        apply()
-    }
 }
 
 // Whether the user started the VPN and has not been told that it ended. Kept in a file of its own:
